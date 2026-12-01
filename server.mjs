@@ -159,10 +159,10 @@ const writeOrder = (ids) => { fs.writeFileSync(ORDER + '.tmp', JSON.stringify({ 
 const desks = new Set(); let deskSeen = 0
 // 피클(2026-12-01): 세션이 아닌 프로그램 참가자. 초대는 크루 세션이 아니라 피클 다리(pickle-bridge.mjs)가 /api/pickle 로 받아 간다
 const PICKLE = 'pickle'; let pickleSeen = 0
-const pickleMachine = () => ({ id: PICKLE, label: '피클', error: null, sessions: [{ name: '피클 - 제로', status: Date.now() - pickleSeen < 35000 ? 'idle' : 'resting', program: true }] })
+const pickleMachine = () => ({ id: PICKLE, label: '피클', error: null, sessions: !pickleSeen && !profiles().pickle ? [] : [{ name: '피클 - ' + (profiles().pickle?.name || '피클'), status: Date.now() - pickleSeen < 35000 ? 'idle' : 'resting', program: true }] })
 // 메타 뮤즈(12-01): 피클과 같은 프로그램 참가자. 뮤즈 다리(muse-bridge.mjs)가 Aside 브라우저의 muse.ai 화면으로 대화한다
 const MUSE = 'muse'; let museSeen = 0
-const museMachine = () => ({ id: MUSE, label: '뮤즈', error: null, sessions: [{ name: '뮤즈 - 무세', status: Date.now() - museSeen < 35000 ? 'idle' : 'resting', program: true }] })
+const museMachine = () => ({ id: MUSE, label: '뮤즈', error: null, sessions: !museSeen && !profiles().muse ? [] : [{ name: '뮤즈 - ' + (profiles().muse?.name || '뮤즈'), status: Date.now() - museSeen < 35000 ? 'idle' : 'resting', program: true }] })
 // 어사이드(12-01 유건 「오케이 어사이드까지 붙여줘.」): Aside 브라우저의 대화(세션)마다 참가자 하나. 어사이드 다리(aside-bridge.mjs)가 세션 목록을 올리고 aside mcp의 exec로 이어서 말한다
 const ASIDE = 'aside'; let asideSeen = 0, asideList = []
 const asideMachine = () => ({ id: ASIDE, label: '어사이드', error: null, sessions: Date.now() - asideSeen < 60000 ? [{ id: 'new', title: '새 대화' }, ...asideList].map((x) => ({ name: 'Aside - ' + x.title, sessionId: x.id, status: x.status === 'running' ? 'working' : 'idle', program: true })) : [] })
@@ -183,7 +183,7 @@ function upsertCard(r, c) {
   const keep = (({ id, rid, kind, question, title, subject, options, recommended, approval_options, facts, site, service, password, screenshot, state, note }) => ({ id, rid, kind, question, title, subject, options, recommended, approval_options, facts, site, service, password, screenshot, state, note }))(c)
   const m = r.messages.find((x) => x.kind === 'card' && x.card?.id === c.id)
   if (m) { const { id, kind, ...rest } = keep; m.card = { ...m.card, ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) }; m.at2 = Date.now(); return } // 상태만 바꿀 때 종류는 그대로
-  r.messages.push({ n: r.messages.length + 1, from: c.from || '피클 - 제로', by: null, text: `[피클 카드] ${c.title || c.question || c.site || c.service || c.kind}`, kind: 'card', card: keep, at: Date.now() })
+  r.messages.push({ n: r.messages.length + 1, from: c.from || pickleMachine().sessions[0]?.name || '피클', by: null, text: `[피클 카드] ${c.title || c.question || c.site || c.service || c.kind}`, kind: 'card', card: keep, at: Date.now() })
 }
 const withPickle = async () => [...await Promise.all(machines.map(peersOf)), pickleMachine(), museMachine()]
 const open = () => [...rooms.values()].filter((r) => r.ready && r.status !== 'done')
@@ -296,7 +296,7 @@ http.createServer(async (q, s) => {
       const list = await withPickle(), picked = []
       for (const w of who) {
         const m = list.find((x) => x.id === w.machine); if (!m) throw bad(`모르는 컴퓨터: ${w.machine}`)
-        if (m.id === PICKLE) { if (w.mod) throw bad('피클은 진행자가 될 수 없습니다(진행자는 크루 세션)'); const n = w.name || '피클 - 제로'; if (!picked.some((x) => x.key === 'pickle:' + n)) picked.push({ key: 'pickle:' + n, mod: false, name: n, machine: PICKLE }); continue }
+        if (m.id === PICKLE) { if (w.mod) throw bad('피클은 진행자가 될 수 없습니다(진행자는 크루 세션)'); const n = w.name || pickleMachine().sessions[0]?.name || '피클'; if (!picked.some((x) => x.key === 'pickle:' + n)) picked.push({ key: 'pickle:' + n, mod: false, name: n, machine: PICKLE }); continue }
         const key = (x) => x.appId || x.sessionId
         let hit = m.sessions.filter((x) => (w.key ? key(x) === w.key : w.sessionId ? x.sessionId === w.sessionId : x.name === w.name))
         if (hit.length > 1 && !w.key) { const on = hit.filter((x) => x.status !== 'resting'); if (on.length === 1) hit = on } // 이름이 같으면 떠 있는 세션
