@@ -10,6 +10,7 @@ import * as R from './room.mjs'
 import { startOfficeSync } from './office-sync.mjs'
 import { settings } from './settings.mjs'
 import { localPeers } from './peers.mjs'
+import { version as appVersion } from './app.mjs'
 const DIR = import.meta.dirname, HOME = process.env.AGENTTALK_HOME || path.join(os.homedir(), '.agenttalk'), PORT = Number(process.env.AGENTTALK_PORT || 48610), RPORT = PORT + 1
 fs.mkdirSync(path.join(HOME, 'rooms'), { recursive: true, mode: 0o700 })
 fs.chmodSync(HOME, 0o700)
@@ -30,6 +31,7 @@ function toolName(raw, others) {   // 플러그인 참가자 이름: 주인·안
   if (others.some((o) => o.machine !== 'tool' && (o.name === name || sh(o.name) === sh(name)))) throw bad(`이미 있는 참가자와 같은 이름입니다: ${name}`)
   return name
 }
+const VERSION = appVersion(DIR) || '0'
 const CFG = settings()   // 사용자별 설정 ~/.agenttalk/config.json(없으면 예시값, 12-01 배포판)
 const machines = [{ id: 'local', label: (spawnSync('scutil', ['--get', 'ComputerName'], { encoding: 'utf8' }).stdout || os.hostname()).trim() }, ...CFG.machines]
 const rooms = new Map()
@@ -208,7 +210,7 @@ http.createServer(async (q, s) => {
     if (q.method === 'GET' && u.pathname === '/') { s.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' blob: data:; frame-ancestors 'none'", 'referrer-policy': 'no-referrer' }); return s.end(fs.readFileSync(path.join(DIR, fs.existsSync(path.join(DIR, 'ui-chat.html')) && !process.env.AGENTTALK_OLD_UI ? 'ui-chat.html' : 'ui.html'))) } // 새 대화 화면(12-01). 옛 화면: AGENTTALK_OLD_UI=1
     if (q.method === 'GET' && seg[0] === 'assets' && /^[a-z]+\.(png|svg)$/.test(seg[1] || '') && fs.existsSync(path.join(DIR, 'assets', seg[1]))) { s.writeHead(200, { 'content-type': seg[1].endsWith('.svg') ? 'image/svg+xml' : 'image/png', 'cache-control': 'max-age=86400' }); return s.end(fs.readFileSync(path.join(DIR, 'assets', seg[1]))) } // 하네스 아이콘(공개 그림)
     if (seg[0] !== 'api') throw bad('없는 주소', 404)
-    if (seg[1] === 'hello') return send({ app: 'agenttalk' })
+    if (seg[1] === 'hello') return send({ app: 'agenttalk', version: VERSION, dir: DIR, pid: process.pid })   // 판·자리: 플러그인이 새 판이면 옛 서버를 바꿔 띄운다
     const tok = q.headers['x-agenttalk'], isOwner = same(tok, OWNER), isPlugin = !isOwner && same(tok, PLUG)
     let body = {}
     if (q.method === 'POST') { const bs = []; let n = 0; for await (const d of q) { bs.push(d); n += d.length; if (n > 200000) throw bad('글이 너무 깁니다', 413) } const b = Buffer.concat(bs).toString('utf8'); try { body = JSON.parse(b || '{}') } catch { throw bad('잘못된 요청') } }

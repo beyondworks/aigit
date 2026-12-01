@@ -10,6 +10,7 @@ import crypto from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { DIR, HOME } from './settings.mjs'
+import { ensureApp, version } from './app.mjs'
 
 const PORT = Number(process.env.AGENTTALK_PORT || 48610)
 const sleep = (ms) => new Promise((k) => setTimeout(k, ms))
@@ -35,7 +36,11 @@ async function wait(port, room, token) {
   }
 }
 export async function up() {   // 서버가 꺼져 있으면 띄운다. 우리 서버인지 이름까지 확인한 뒤에만 열쇠를 보낸다
-  const alive = async () => { try { const r = await fetch(`http://127.0.0.1:${PORT}/api/hello`, { signal: AbortSignal.timeout(2000) }); return (await r.json()).app === 'agenttalk' } catch { return false } }
+  const hello = async () => { try { const r = await fetch(`http://127.0.0.1:${PORT}/api/hello`, { signal: AbortSignal.timeout(2000) }); const j = await r.json(); return j.app === 'agenttalk' ? j : null } catch { return null } }
+  const alive = async () => !!(await hello())
+  const h = await hello()
+  if (h && h.version && h.version !== version(DIR) && h.dir === DIR && h.pid) { try { process.kill(h.pid) } catch {} for (let i = 0; i < 40 && await alive(); i++) await sleep(100) }   // 같은 자리의 옛 판 서버: 내리고 새 판으로(자동 실행이면 launchd가 다시 띄움)
+  else if (h) return
   if (await alive()) return
   fs.mkdirSync(HOME, { recursive: true, mode: 0o700 })
   const out = fs.openSync(path.join(HOME, 'server.log'), 'a')
@@ -57,6 +62,8 @@ async function showInvites(l) {
 }
 
 async function main(a) {
+  const app = ensureApp()   // 플러그인 캐시에서 불렸으면 고정 자리(~/.agenttalk/app)로 맞추고 그쪽 명령으로 넘긴다
+  if (app.dir !== DIR) { const r = spawnSync(process.execPath, [path.join(app.dir, 'aigit.mjs'), ...a], { stdio: 'inherit' }); process.exit(r.status ?? 1) }
   const c = a[0]
   if (!c || c === '-h' || c === '--help') return console.log(HELP)
   if (['wait', 'say', 'pass', 'leave', 'reach'].includes(c)) {
