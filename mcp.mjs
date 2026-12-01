@@ -34,10 +34,11 @@ const meAs = (as) => { const w = who(); return as ? { ...w, name: `${w.label} - 
 async function wake() {   // 서버가 꺼져 있으면 aigit 명령이 띄운다
   await new Promise((ok) => { const p = spawn(process.execPath, [path.join(DIR, 'aigit.mjs'), 'peers'], { stdio: 'ignore', windowsHide: true }); p.on('exit', ok); p.on('error', ok); setTimeout(ok, 15000) })
 }
-async function api(method, p, body, token = owner()) {
+async function api(method, p, body, token) {
+  if (token === undefined && !fs.existsSync(path.join(HOME, 'plugin.token'))) await wake()   // 처음 쓰는 PC: 서버가 한 번도 안 떠서 열쇠 파일이 없음(12-01 새 사용자 시험)
   for (let i = 0; i < 2; i++) {
     try {
-      const r = await fetch(`http://127.0.0.1:${PORT}/api/${p}`, { method, headers: { 'x-agenttalk': token, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
+      const r = await fetch(`http://127.0.0.1:${PORT}/api/${p}`, { method, headers: { 'x-agenttalk': token ?? owner(), 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { http: true })
       return j
