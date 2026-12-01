@@ -11,6 +11,7 @@ const api = async (p, body, t = tok()) => { const r = await fetch(`http://127.0.
 const nTun = () => fs.readFileSync(path.join(H, 'ssh.log'), 'utf8').split('\n').filter((l) => l.includes('-N')).length
 const nap = (ms) => new Promise((k) => setTimeout(k, ms))
 test('전체', { timeout: 90000 }, async () => {
+  fs.writeFileSync(path.join(H, 'config.json'), JSON.stringify({ machines: [{ id: 'mac-one', label: '맥 one', ssh: 'mac-one' }] }))   // 사용자별 설정(배포판)
   fs.writeFileSync(path.join(H, 'owner.token'), ''); await up()
   assert.match(tok(), /^[0-9a-f]{48}$/); assert.equal((await api('rooms', null, '')).s, 403)
   const m = (await api('rooms', { topic: 't', goal: 'g', who: [{ machine: 'local', name: '가 - x', mod: true }, { machine: 'mac-one', name: '원격 - x' }] })).j

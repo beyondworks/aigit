@@ -8,6 +8,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { timingSafeEqual } from 'node:crypto'
 import * as R from './room.mjs'
 import { startOfficeSync } from './office-sync.mjs'
+import { settings } from './settings.mjs'
 const DIR = import.meta.dirname, HOME = process.env.AGENTTALK_HOME || path.join(os.homedir(), '.agenttalk'), PORT = Number(process.env.AGENTTALK_PORT || 48610), RPORT = PORT + 1
 fs.mkdirSync(path.join(HOME, 'rooms'), { recursive: true, mode: 0o700 })
 fs.chmodSync(HOME, 0o700)
@@ -21,14 +22,14 @@ const PLUG = (() => { try { const t = fs.readFileSync(PF, 'utf8').trim(); if (/^
 const plugOK = (r) => R.isChat(r) && (r.plugins === true || (r.via === 'plugin' && r.plugins !== false))   // 플러그인이 연 방도 유건님이 닫으면 닫힘(재검수 낮음 1)
 const plugView = (r) => { const v = view(r); v.messages = v.messages.map((m) => (m.kind === 'card' ? { ...m, card: { ...m.card, live: undefined, password: undefined } } : m)); return v }
 const sh = (n) => String(n || '').split(' - ')[0].trim()
-const RESERVED = /^(주최자|방\s*주인|유건|안내|owner|host|system|시스템|나$)/i
+const RESERVED = /^(주최자|방\s*주인|유건|안내|owner|host|system|시스템|나$)/i, ownerLike = (n) => RESERVED.test(n) || (!!settings().owner && String(n).trim().startsWith(settings().owner.replace(/님$/, '')))
 function toolName(raw, others) {   // 플러그인 참가자 이름: 주인·안내 같은 이름, 방 안 다른 참가자(크루·피클·뮤즈)와 같은 이름은 받지 않는다(높음 1)
   const name = String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 60); if (!name) throw bad('플러그인 참가자 이름이 없습니다')
-  if (RESERVED.test(name) || RESERVED.test(sh(name))) throw bad('쓸 수 없는 이름입니다')
+  if (ownerLike(name) || ownerLike(sh(name))) throw bad('쓸 수 없는 이름입니다')
   if (others.some((o) => o.machine !== 'tool' && (o.name === name || sh(o.name) === sh(name)))) throw bad(`이미 있는 참가자와 같은 이름입니다: ${name}`)
   return name
 }
-const CFG = JSON.parse(fs.readFileSync(path.join(DIR, 'config.json'), 'utf8'))
+const CFG = settings()   // 사용자별 설정 ~/.agenttalk/config.json(없으면 예시값, 12-01 배포판)
 const machines = [{ id: 'local', label: (spawnSync('scutil', ['--get', 'ComputerName'], { encoding: 'utf8' }).stdout || os.hostname()).trim() }, ...CFG.machines]
 const rooms = new Map()
 for (const f of fs.readdirSync(path.join(HOME, 'rooms'))) if (f.endsWith('.json')) try { const r = JSON.parse(fs.readFileSync(path.join(HOME, 'rooms', f), 'utf8')); if (r.turn) r.turnAt = Date.now(); r.people.forEach((p) => { p.given ??= p.seen; p.strikes ??= 0 }); r.had ??= []; r.tried ??= []; rooms.set(r.id, r) } catch (e) { console.error('방 파일을 읽지 못함', f, e.message) }

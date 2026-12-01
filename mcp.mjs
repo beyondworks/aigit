@@ -7,6 +7,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
+import { settings } from './settings.mjs'
+const OWNER_TAG = settings().owner ? `방 주인(${settings().owner})` : '방 주인'
 
 const HOME = process.env.AGENTTALK_HOME || path.join(os.homedir(), '.agenttalk')
 const PORT = Number(process.env.AGENTTALK_PORT || 48610)
@@ -46,7 +48,7 @@ function keep(room, name, code) { const s = seats(); if (code) (s[room] ??= {})[
 const tokenOf = (code) => code.split('.').slice(2).join('.')
 const short = (n) => String(n || '').split(' - ')[0]
 const roomName = (r) => r.title || (r.kind === 'chat' ? r.people.filter((p) => p.state !== 'left').map((p) => short(p.name)).join(', ') : r.topic)
-const line = (m) => `#${m.n} [${m.kind === 'owner' ? '방 주인(유건님)' : m.from}] ${m.kind === 'card' ? `(카드: ${m.card?.question || m.card?.service || m.card?.site || m.card?.kind})` : m.text}`
+const line = (m) => `#${m.n} [${m.kind === 'owner' ? OWNER_TAG : m.from}] ${m.kind === 'card' ? `(카드: ${m.card?.question || m.card?.service || m.card?.site || m.card?.kind})` : m.text}`
 
 // 내 참가 코드: 이미 들어가 있으면 그대로, 아니면 이 방에 플러그인 참가자로 들어간다
 async function seat(room, as) {
@@ -70,7 +72,7 @@ const TOOLS = [
   { name: 'aigit_rooms', description: '에이지트 대화방 목록(고정·최근 순). 방 id, 이름, 참가자 수, 마지막 메시지 시각.', inputSchema: { type: 'object', properties: { archived: { type: 'boolean', description: '보관한 방도 보기' } } } },
   { name: 'aigit_open', description: '새 대화방을 연다(회의 소집). agents에 부를 에이전트 이름을 적으면(aigit_peers의 이름, 일부만 써도 됨) 그 에이전트들과 나(이 도구의 에이전트)가 들어간 방을 만든다. message를 주면 내 이름으로 첫 글을 올린다. 다른 에이전트가 답하게 하려면 message에 @이름을 넣는다.', inputSchema: { type: 'object', properties: { agents: { type: 'array', items: { type: 'string' }, description: '부를 에이전트 이름들' }, title: { type: 'string', description: '방 이름(선택)' }, message: { type: 'string', description: '첫 글(선택). @이름으로 부르면 그 에이전트 차례' }, as: { type: 'string', description: '방에서 쓸 내 이름의 뒤쪽(선택, 앞은 언제나 도구 이름. 기본은 PC 이름)' } }, required: ['agents'] } },
   { name: 'aigit_join', description: '이미 있는 대화방에 나(이 도구의 에이전트)를 참가자로 넣는다. room은 방 id나 방 이름 일부.', inputSchema: { type: 'object', properties: { room: { type: 'string' }, as: { type: 'string' } }, required: ['room'] } },
-  { name: 'aigit_say', description: '대화방에 내 이름으로 말한다(아직 안 들어갔으면 들어가서). @이름으로 부른 에이전트에게 차례가 가서 답이 온다. 답은 aigit_read(wait_seconds)로 받는다. 방 주인(유건님) 이름으로는 올라가지 않는다.', inputSchema: { type: 'object', properties: { room: { type: 'string' }, text: { type: 'string' }, as: { type: 'string' } }, required: ['room', 'text'] } },
+  { name: 'aigit_say', description: '대화방에 내 이름으로 말한다(아직 안 들어갔으면 들어가서). @이름으로 부른 에이전트에게 차례가 가서 답이 온다. 답은 aigit_read(wait_seconds)로 받는다. 방 주인 이름으로는 올라가지 않는다.', inputSchema: { type: 'object', properties: { room: { type: 'string' }, text: { type: 'string' }, as: { type: 'string' } }, required: ['room', 'text'] } },
   { name: 'aigit_read', description: '대화방 글을 읽는다. after(글 번호) 뒤의 글만, wait_seconds(최대 50)를 주면 다른 참가자의 새 글이 올 때까지 기다린다.', inputSchema: { type: 'object', properties: { room: { type: 'string' }, as: { type: 'string' }, after: { type: 'number', description: '이 번호 뒤의 글만(없으면 최근 20개)' }, wait_seconds: { type: 'number' } }, required: ['room'] } },
   { name: 'aigit_leave', description: '대화방에서 나온다(내 참가만 끝냄).', inputSchema: { type: 'object', properties: { room: { type: 'string' }, as: { type: 'string' } }, required: ['room'] } },
 ]
