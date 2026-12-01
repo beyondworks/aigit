@@ -1,6 +1,7 @@
 // 에이지트 설치·연결(12-01 배포판, 유건 「다른 사용자들이 플러그인으로 받아서 설치하고 피클이나 뮤즈 어사이드 등 에이전트 연결」)
 //   aigit setup               서버를 로그인할 때 자동으로 뜨게 등록하고 지금 띄운다(설정 파일이 없으면 만든다)
 //   aigit connect <이름>       muse | aside | pickle — 준비물을 확인하고(로그인 등) 그 다리를 자동 실행에 등록한다
+//                             codex | antigravity | gemini | cursor | kimi — 그 도구에 에이지트 MCP를 붙인다
 //   aigit disconnect <이름>    그 다리만 자동 실행에서 뺀다(기록·로그인은 남긴다)
 //   aigit status              서버·다리·준비물 상태
 //   aigit uninstall           서버와 모든 다리를 자동 실행에서 뺀다(대화 기록·설정은 ~/.agenttalk에 남긴다)
@@ -98,6 +99,35 @@ async function hello() { try { const r = await fetch(`http://127.0.0.1:${PORT}/a
 async function serverUp() { try { const r = await fetch(`http://127.0.0.1:${PORT}/api/hello`, { signal: AbortSignal.timeout(2000) }); return (await r.json()).app === 'agenttalk' } catch { return false } }
 async function waitServer() { for (let i = 0; i < 60; i++) { if (await serverUp()) return true; await new Promise((k) => setTimeout(k, 250)) } return false }
 
+// ---- 다른 도구에 MCP 붙이기(aigit connect codex 등) ----
+const MCP = () => path.join(DIR, 'mcp.mjs')
+const jsonEdit = (f, fn) => { let j = {}; try { j = JSON.parse(fs.readFileSync(f, 'utf8')) } catch {} fn(j); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(j, null, 2)); fs.renameSync(f + '.tmp', f) }
+const TOOLS = {
+  codex: { label: 'Codex', bin: 'codex', add: (b) => { spawnSync(b, ['mcp', 'remove', 'aigit'], { stdio: 'ignore' }); return spawnSync(b, ['mcp', 'add', 'aigit', '--env', 'AIGIT_CLIENT=codex', '--', NODE, MCP()], { encoding: 'utf8' }) }, del: (b) => spawnSync(b, ['mcp', 'remove', 'aigit'], { encoding: 'utf8' }) },
+  antigravity: { label: 'Antigravity', bin: 'agy', add: (b) => { spawnSync(b, ['mcp', 'remove', 'aigit'], { stdio: 'ignore' }); return spawnSync(b, ['mcp', 'add', '--env', 'AIGIT_CLIENT=antigravity', 'aigit', NODE, MCP()], { encoding: 'utf8' }) }, del: (b) => spawnSync(b, ['mcp', 'remove', 'aigit'], { encoding: 'utf8' }) },
+  gemini: { label: 'Gemini CLI', bin: 'gemini', add: (b) => { spawnSync(b, ['mcp', 'remove', '--scope', 'user', 'aigit'], { stdio: 'ignore' }); return spawnSync(b, ['mcp', 'add', '--scope', 'user', '-e', 'AIGIT_CLIENT=gemini', 'aigit', NODE, MCP()], { encoding: 'utf8' }) }, del: (b) => spawnSync(b, ['mcp', 'remove', '--scope', 'user', 'aigit'], { encoding: 'utf8' }) },
+  cursor: { label: 'Cursor', file: () => path.join(os.homedir(), '.cursor/mcp.json'), client: 'cursor' },
+  kimi: { label: 'Kimi Code', file: () => path.join(os.homedir(), '.kimi-code/mcp.json'), client: 'kimi' },
+}
+function connectTool(k, on = true) {
+  const t = TOOLS[k]
+  if (t.file) { jsonEdit(t.file(), (j) => { j.mcpServers ??= {}; if (on) j.mcpServers.aigit = { command: NODE, args: [MCP()], env: { AIGIT_CLIENT: t.client } }; else delete j.mcpServers.aigit }); return say(`${t.label}: ${on ? '에이지트 도구를 붙였습니다' : '에이지트 도구를 뺐습니다'}(${t.file()}). ${on ? '그 앱을 다시 켜면 보입니다.' : ''}`) }
+  const b = which(t.bin); if (!b) throw new Error(`${t.label} 명령(${t.bin})을 찾지 못했습니다. 먼저 설치해 주세요.`)
+  const r = on ? t.add(b) : t.del(b)
+  if (r.status !== 0) throw new Error(`${t.label}: ${(r.stderr || r.stdout || '').trim().slice(0, 300)}`)
+  say(`${t.label}: ${on ? '에이지트 도구를 붙였습니다. 새 세션부터 aigit_ 도구가 보입니다.' : '에이지트 도구를 뺐습니다.'}`)
+}
+
+// 터미널에서 aigit로 부를 수 있게: PATH에 있는 ~/.local/bin에 링크(이미 다른 aigit가 있으면 건드리지 않음). 윈도우는 aigit.cmd 위치를 알려 준다
+function linkCli() {
+  if (process.platform === 'win32') return say(`터미널 명령: "${path.join(DIR, 'aigit.cmd')}" (이 폴더를 PATH에 넣으면 aigit로 부를 수 있습니다)`)
+  const bin = path.join(os.homedir(), '.local/bin'), f = path.join(bin, 'aigit')
+  const onPath = (process.env.PATH || '').split(path.delimiter).includes(bin)
+  try { const cur = fs.realpathSync(f); if (cur === fs.realpathSync(path.join(DIR, 'aigit'))) return } catch {}
+  if (fs.existsSync(f) || !onPath) return say(`터미널 명령: ${path.join(DIR, 'aigit')}`)
+  fs.mkdirSync(bin, { recursive: true }); fs.symlinkSync(path.join(DIR, 'aigit'), f); say(`터미널에서 aigit 명령을 쓸 수 있습니다(${f}).`)
+}
+
 // ---- 명령 ----
 async function setup() {
   fs.mkdirSync(HOME, { recursive: true, mode: 0o700 })
@@ -112,10 +142,12 @@ async function setup() {
     }
   }
   if (!(await waitServer())) throw new Error(`대화방 서버가 뜨지 않았습니다: ${path.join(HOME, 'server.out')}`)
-  say(`준비됐습니다. 화면: aigit open · 에이전트 연결: aigit connect muse | aside | pickle`)
+  linkCli()
+  say(`준비됐습니다. 화면: aigit open · 에이전트 연결: aigit connect muse | aside | pickle | codex | cursor …`)
 }
 async function connect(k) {
-  if (!SERVICES[k] || k === 'server') throw new Error('연결할 수 있는 것: muse, aside, pickle')
+  if (TOOLS[k]) { if (!(await serverUp())) await setup(); return connectTool(k) }
+  if (!SERVICES[k] || k === 'server') throw new Error(`연결할 수 있는 것: muse, aside, pickle, ${Object.keys(TOOLS).join(', ')}`)
   if (!installed('server') || !(await serverUp())) await setup()   // 연결할 때 서버도 로그인 때 뜨게(12-01 새 사용자 시험)
   if (k === 'muse' || k === 'aside') {
     const a = asideState(); if (!a.ok) throw new Error(a.why)
@@ -141,6 +173,7 @@ export async function run(a) {
   try {
     if (c === 'setup') return await setup()
     if (c === 'connect') return await connect(k)
+    if (c === 'disconnect' && TOOLS[k]) return connectTool(k, false)
     if (c === 'disconnect') { if (!SERVICES[k] || k === 'server') throw new Error('뺄 수 있는 것: muse, aside, pickle'); remove(k); return say(`${SERVICES[k].label}를 자동 실행에서 뺐습니다.`) }
     if (c === 'status') return await status()
     if (c === 'uninstall') { for (const k of Object.keys(SERVICES)) remove(k); return say(`자동 실행을 모두 뺐습니다. 대화 기록과 설정은 ${HOME}에 남아 있습니다.`) }
