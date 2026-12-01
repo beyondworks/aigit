@@ -88,12 +88,64 @@ dialog[open]{display:flex;flex-direction:column}.dh{display:flex;align-items:cen
 input.txt{width:100%;height:32px;border:1px solid var(--input);border-radius:calc(var(--r) - 2px);background:var(--bg);color:var(--fg);padding:0 10px;font:inherit}
 @media(max-width:680px){.app{grid-template-columns:minmax(0,1fr)}main{display:none}.inroom .side{display:none}.inroom main{display:flex}.back{display:grid}}
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}::-webkit-scrollbar-track{background:transparent}
+
+/* ── 글래스(12-02 유건 「애플 오리지널 글래스모피즘 스타일과 컴포넌트들로 적용」): 브라우저로 열 때만(html.glass). 오르카 패널은 오르카 테마 그대로 ── */
+html.glass{--glthick:rgba(250,251,252,.9);--accent:#21dbb9;--accfg2:#03241e;--gl:rgba(255,255,255,.62);--gl2:rgba(255,255,255,.42);--glh:rgba(255,255,255,.78);--rim:rgba(255,255,255,.9);--rim2:rgba(255,255,255,.35);--gsh:0 1px 1px rgba(16,24,40,.04),0 10px 30px rgba(16,24,40,.10);
+ --wall:radial-gradient(900px 600px at 8% -10%,rgba(33,219,185,.30),transparent 60%),radial-gradient(800px 700px at 105% 10%,rgba(99,102,241,.22),transparent 60%),radial-gradient(900px 700px at 60% 120%,rgba(244,114,182,.16),transparent 60%),linear-gradient(180deg,#eef2f6,#e6ebf1);
+ --fg:#0b0f14;--mutfg:#5b6573;--line:rgba(15,23,42,.08);--input:rgba(15,23,42,.10);--pop:rgba(255,255,255,.72);--popfg:#0b0f14;--mut:rgba(15,23,42,.05);--acc:rgba(15,23,42,.05);--accfg:#0b0f14;--pri:#0b0f14;--prifg:#fff;--r:14px}
+@media(prefers-color-scheme:dark){html.glass:not(.light){--glthick:rgba(34,36,42,.92);--gl:rgba(28,30,36,.46);--gl2:rgba(255,255,255,.06);--glh:rgba(255,255,255,.12);--rim:rgba(255,255,255,.22);--rim2:rgba(255,255,255,.05);--gsh:0 1px 1px rgba(0,0,0,.2),0 18px 50px rgba(0,0,0,.45);
+ --wall:radial-gradient(900px 640px at 4% -14%,rgba(33,219,185,.34),transparent 62%),radial-gradient(820px 720px at 108% 6%,rgba(99,102,241,.34),transparent 62%),radial-gradient(960px 720px at 52% 128%,rgba(236,72,153,.22),transparent 62%),linear-gradient(180deg,#0b0d12,#07080b);
+ --fg:#f2f4f7;--mutfg:#9aa3af;--line:rgba(255,255,255,.08);--input:rgba(255,255,255,.12);--pop:rgba(30,32,38,.62);--popfg:#f2f4f7;--mut:rgba(255,255,255,.07);--acc:rgba(255,255,255,.08);--accfg:#fff;--pri:#f2f4f7;--prifg:#0b0f14}}
+html.glass body{background:var(--wall) fixed;font:14px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Apple SD Gothic Neo",Pretendard,sans-serif;letter-spacing:-.005em}
+html.glass .app{gap:12px;padding:12px;grid-template-columns:288px minmax(0,1fr)}
+/* 유리 판: 반투명 면 + 뒤 흐림 + 가장자리 빛(위가 밝고 아래로 옅어지는 테두리) */
+html.glass .side,html.glass main,html.glass dialog,html.glass .pop,html.glass .mn,html.glass .box{position:relative;background:var(--gl);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);box-shadow:var(--gsh);border:0}
+html.glass .side::before,html.glass main::before,html.glass dialog::before,html.glass .pop::before,html.glass .mn::before,html.glass .box::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(180deg,var(--rim),var(--rim2) 40%,var(--rim2) 70%,var(--rim));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+html.glass .side{border-radius:26px;border-right:0}
+html.glass main{border-radius:26px;overflow:hidden}
+html.glass .sideh{padding:16px 12px 10px 20px}html.glass #lt .logo{height:13px}
+/* 둥근 아이콘 단추 */
+html.glass .ib{width:34px;height:34px;border-radius:50%;color:var(--fg);background:var(--gl2);box-shadow:inset 0 0 0 .5px var(--rim2)}html.glass .ib:hover{background:var(--glh)}html.glass .ib svg.i{width:17px;height:17px;stroke-width:1.7}
+html.glass .hb{gap:6px}
+/* 방 목록 */
+html.glass #rooms{padding:2px 10px 10px}html.glass .room{padding:9px 40px 9px 10px;border-radius:16px;gap:12px}html.glass .room:hover{background:var(--acc)}
+html.glass .room.on{background:var(--glh);box-shadow:inset 0 0 0 .5px var(--rim2),0 1px 2px rgba(0,0,0,.06)}html.glass .room b{font-weight:600;font-size:14px}html.glass .room small{font-size:12px}
+html.glass .rlogo{width:32px;height:32px}html.glass .rlogo .hi{width:28px;height:28px}html.glass .rlogo.two .hi{width:21px;height:21px}
+html.glass .rw .badge{background:var(--accent);color:var(--accfg2);height:20px;min-width:20px;border-radius:10px;line-height:20px}
+html.glass .more{width:28px;height:28px;border-radius:50%}html.glass .more:hover{background:var(--glh)}
+html.glass .sidef{padding:10px 20px 16px}
+/* 머리줄·대화 */
+html.glass header{border-bottom:0;padding:14px 14px 10px 20px;min-height:60px;background:linear-gradient(var(--gl),transparent)}html.glass header h1{font-size:15px}
+html.glass .who{height:34px;padding:0 12px 0 8px;border:0;border-radius:17px;background:var(--gl2);box-shadow:inset 0 0 0 .5px var(--rim2)}html.glass .who:hover{background:var(--glh)}
+html.glass .log{padding:8px 20px 96px}html.glass .msg{grid-template-columns:24px minmax(0,1fr);gap:10px;margin:18px 0}html.glass .msg .hi{width:24px;height:24px}
+html.glass .me .bb{background:var(--glh);border-radius:22px 22px 8px 22px;padding:10px 14px;box-shadow:inset 0 0 0 .5px var(--rim2),0 1px 2px rgba(0,0,0,.05)}
+html.glass .md code{background:var(--mut);border-radius:6px}
+/* 입력창: 떠 있는 알약 유리(아래 대화가 비쳐 보임) */
+html.glass form.say{position:absolute;left:50%;bottom:0;translate:-50% 0;width:min(800px,100%);padding:12px 20px 18px;background:none}html.glass .mn{left:20px}
+html.glass .box{border-radius:28px;padding:8px 8px 8px 10px;min-height:52px;align-items:center}html.glass .box:focus-within{box-shadow:var(--gsh),0 0 0 3px rgba(33,219,185,.25)}
+html.glass .box textarea{font-size:14px;line-height:22px}
+html.glass .send{width:36px;height:36px;background:var(--accent);color:var(--accfg2);box-shadow:0 2px 8px rgba(33,219,185,.35)}html.glass .send svg.i{stroke-width:2.2}
+/* 버튼: 알약 */
+html.glass .btn{height:34px;padding:0 16px;border-radius:17px;border:0;background:var(--gl2);box-shadow:inset 0 0 0 .5px var(--rim2);font-weight:500}html.glass .btn:hover{background:var(--glh)}
+html.glass .btn.pri{background:var(--accent);color:var(--accfg2);box-shadow:0 2px 10px rgba(33,219,185,.3)}html.glass .btn.pri:hover{filter:brightness(1.05);opacity:1}
+/* 대화 상자·메뉴 */
+html.glass dialog{border-radius:30px;width:min(480px,calc(100vw - 24px))}html.glass dialog::backdrop{background:rgba(0,0,0,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+html.glass .dh{padding:20px 16px 8px 24px}html.glass .dh b{font-size:17px;font-weight:600}html.glass .pick{padding:4px 12px 12px}html.glass .df{border-top:0;padding:12px 16px 16px 24px}
+html.glass .row{border-radius:14px;min-height:40px;padding:8px 10px}html.glass .row:hover{background:var(--acc)}
+html.glass .pop{position:fixed}html.glass .mn{position:absolute}
+html.glass .pop,html.glass .mn{border-radius:18px;padding:6px;background:var(--glthick);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%)}   /* 메뉴는 두꺼운 유리(뒤 글이 읽히지 않게) */html.glass .pop button.row,html.glass .mn .mi{border-radius:12px}
+/* 동그란 체크 */
+html.glass .cb{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--input);background:transparent}html.glass .cb:checked{background:var(--accent);border-color:var(--accent)}html.glass .cb:checked::after{border-color:var(--accfg2)}
+html.glass .set .srow+.srow{border-top-color:var(--line)}html.glass input.txt{height:36px;border-radius:18px;border:0;background:var(--mut);padding:0 14px}
+html.glass .pcard,html.glass .card{background:var(--gl2);border:0;box-shadow:inset 0 0 0 .5px var(--rim2);border-radius:20px}
+html.glass ::-webkit-scrollbar-thumb{background:rgba(127,127,127,.25)}
+@media(max-width:680px){html.glass .app{padding:0;gap:0}html.glass .side,html.glass main{border-radius:0}}
 </style>
 </head>
 <body>
 <div class="app" id="app">
   <aside class="side">
-    <div class="sideh"><b id="lt"></b><span class="hb"><button class="ib" id="gear" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button><button class="ib" id="new" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></span></div>
+    <div class="sideh"><b id="lt"></b><span class="hb"><button class="ib" id="gear" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button><button class="ib" id="new" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V12"/><path d="M18.4 3.6a2 2 0 0 1 2.9 2.9L13 14.8l-3.6.8.8-3.6z"/></svg></button></span></div>
     <div id="rooms"></div>
     <div class="sidef" id="desk"></div>
   </aside>
@@ -123,6 +175,7 @@ const $=i=>document.getElementById(i),E=(t,c,x)=>{const e=document.createElement
 let T='';try{T=localStorage.t||''}catch{}
 if(/^#[0-9a-f]{48}$/.test(location.hash)){T=location.hash.slice(1);try{localStorage.t=T}catch{};history.replaceState(0,'',location.pathname)}
 const PANEL=!!(window.orca&&orca.plugin)
+if(!PANEL&&new URLSearchParams(location.search).get('glass')!=='0')document.documentElement.classList.add('glass')   // 브라우저에서만 글래스(12-02)
 async function api(p,b){if(PANEL){const r=await orca.plugin.request('at',b===undefined?{path:p}:{path:p,body:b});if(!r.ok)throw Error(r.data&&r.data.error||S.disc);return r.data}
 const r=await fetch('/api/'+p,{method:b===undefined?'GET':'POST',headers:{'x-agenttalk':T,'content-type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
 const ASSET=PANEL?'assets/':'/assets/',IMG={}
