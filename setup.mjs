@@ -94,6 +94,7 @@ function installed(k) {
   return fs.existsSync(unitPath(k))
 }
 const running = (k) => { const f = path.join(HOME, `${k}-bridge.pid`); try { process.kill(Number(fs.readFileSync(f, 'utf8')), 0); return true } catch { return false } }
+async function hello() { try { const r = await fetch(`http://127.0.0.1:${PORT}/api/hello`, { signal: AbortSignal.timeout(2000) }); const j = await r.json(); return j.app === 'agenttalk' ? j : null } catch { return null } }
 async function serverUp() { try { const r = await fetch(`http://127.0.0.1:${PORT}/api/hello`, { signal: AbortSignal.timeout(2000) }); return (await r.json()).app === 'agenttalk' } catch { return false } }
 async function waitServer() { for (let i = 0; i < 60; i++) { if (await serverUp()) return true; await new Promise((k) => setTimeout(k, 250)) } return false }
 
@@ -102,14 +103,20 @@ async function setup() {
   fs.mkdirSync(HOME, { recursive: true, mode: 0o700 })
   const cf = path.join(HOME, 'config.json')
   if (!fs.existsSync(cf)) { fs.writeFileSync(cf, fs.readFileSync(path.join(DIR, 'config.example.json')), { mode: 0o600 }); say('설정 파일을 만들었습니다:', cf) }
-  if (await serverUp() && !installed('server')) say('대화방 서버가 이미 떠 있어 그대로 둡니다(자동 실행 등록은 건너뜀).')
-  else { install('server'); say('대화방 서버를 자동 실행에 등록했습니다.') }
+  if (!installed('server')) {
+    const h = await hello()
+    if (h && h.dir && h.dir !== DIR) say(`다른 자리(${h.dir})에서 띄운 대화방 서버가 이미 돌고 있어 그대로 둡니다.`)
+    else {
+      if (h?.pid) { try { process.kill(h.pid) } catch {} for (let i = 0; i < 40 && await serverUp(); i++) await new Promise((k) => setTimeout(k, 100)) }   // 필요할 때 띄운 같은 자리 서버는 내리고 자동 실행으로 다시
+      install('server'); say('대화방 서버를 자동 실행에 등록했습니다.')
+    }
+  }
   if (!(await waitServer())) throw new Error(`대화방 서버가 뜨지 않았습니다: ${path.join(HOME, 'server.out')}`)
   say(`준비됐습니다. 화면: aigit open · 에이전트 연결: aigit connect muse | aside | pickle`)
 }
 async function connect(k) {
   if (!SERVICES[k] || k === 'server') throw new Error('연결할 수 있는 것: muse, aside, pickle')
-  if (!(await serverUp())) await setup()
+  if (!installed('server') || !(await serverUp())) await setup()   // 연결할 때 서버도 로그인 때 뜨게(12-01 새 사용자 시험)
   if (k === 'muse' || k === 'aside') {
     const a = asideState(); if (!a.ok) throw new Error(a.why)
     if (k === 'muse') say('뮤즈는 Aside 브라우저에 로그인된 muse.ai 화면으로 대화합니다. Aside 브라우저에서 muse.ai에 로그인되어 있어야 합니다.')
