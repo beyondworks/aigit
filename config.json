@@ -1,0 +1,1 @@
+{ "machines": [ { "id": "mac-one", "label": "맥 one", "ssh": "mac-one" } ], "office": { "machine": "mac-two", "label": "맥 two" } }

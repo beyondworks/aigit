@@ -1,0 +1,1 @@
+{ "mcpServers": { "aigit": { "command": "node", "args": ["/Users/leankim/Tools/agenttalk/mcp.mjs"], "env": { "AIGIT_CLIENT": "cursor" } } } }
