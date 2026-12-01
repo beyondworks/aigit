@@ -91,6 +91,7 @@ input.txt{width:100%;height:32px;border:1px solid var(--input);border-radius:cal
 
 /* 새 요소(패널·브라우저 공통, 색은 테마 변수) */
 .srch{display:flex;align-items:center;gap:8px;margin:2px 10px 6px;height:34px;padding:0 10px;border-radius:calc(var(--r) + 1px);background:var(--mut);color:var(--mutfg)}.srch input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--fg);font:inherit}.srch input::placeholder{color:var(--mutfg)}.srch input::-webkit-search-cancel-button{display:none}
+.newb{display:flex;align-items:center;gap:10px;height:34px;margin:0 8px 4px;padding:0 10px;border-radius:var(--r);color:var(--fg);text-align:left}.newb:hover{background:var(--acc)}.newb svg.i{color:var(--mutfg)}.sidef{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .nav{display:grid;gap:1px;padding:2px 8px 6px}.ni{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:var(--r);color:var(--fg);text-align:left}.ni:hover{background:var(--acc)}.ni svg.i{color:var(--mutfg)}
 .sl{padding:12px 18px 4px;font-size:12px;color:var(--mutfg)}
 .empty{display:flex;height:100%;overflow:auto;padding:24px 0}
@@ -99,40 +100,61 @@ input.txt{width:100%;height:32px;border:1px solid var(--input);border-radius:cal
 .hbox{width:100%;display:flex;align-items:flex-end;gap:6px;margin-top:36px;padding:9px 9px 9px 20px;border:1px solid var(--line);border-radius:26px;background:var(--card)}.hbox:focus-within{border-color:var(--ring)}
 .hbox textarea{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--fg);font:inherit;font-size:15px;resize:none;field-sizing:content;max-height:180px;min-height:24px;line-height:24px;padding:5px 0}.hbox textarea::placeholder{color:var(--mutfg)}
 .hpick{height:34px;padding:0 12px;border-radius:17px;display:flex;align-items:center;gap:6px;color:var(--mutfg);font-size:13px;flex:none}.hpick:hover{background:var(--acc);color:var(--fg)}.hbox .send{width:34px;height:34px}
-/* ── 깔끔한 앱 틀(12-02 유건 「앱쉘은 이 스타일 유지하고 글래스모피즘 말고 깔끔하게」, 버튼은 민트 없이 무채색): 브라우저로 열 때만(html.clean). 오르카 패널은 오르카 테마 그대로 ── */
-html.clean{--bg:#fff;--side:#f9f9f9;--fg:#0d0d0d;--mutfg:#6e6e6e;--line:#ebebeb;--input:#dedede;--ring:#c4c4c4;--mut:#f2f2f2;--acc:#ececec;--accfg:#0d0d0d;--sec:#f4f4f4;--card:#fff;--pop:#fff;--popfg:#0d0d0d;--pri:#0d0d0d;--prifg:#fff;--r:9px}
-@media(prefers-color-scheme:dark){html.clean:not(.light){--bg:#1e1e1e;--side:#181818;--fg:#ececec;--mutfg:#9a9a9a;--line:#ffffff14;--input:#ffffff1f;--ring:#ffffff40;--mut:#2a2a2a;--acc:#2e2e2e;--accfg:#fff;--sec:#262626;--card:#262626;--pop:#262626;--popfg:#ececec;--pri:#ececec;--prifg:#141414}}
-html.clean body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Apple SD Gothic Neo",Pretendard,sans-serif}
-html.clean .app{grid-template-columns:272px minmax(0,1fr)}
-html.clean .side{background:var(--side)}html.clean .sideh{padding:16px 16px 12px 18px;min-height:52px}html.clean #lt .logo{height:13px}
-html.clean #rooms{padding:0 8px 8px}html.clean .room{padding:7px 36px 7px 10px;border-radius:var(--r)}html.clean .room:hover{background:var(--acc)}html.clean .room.on{background:var(--acc)}html.clean .room b{font-size:13.5px}
-html.clean .ib{width:32px;height:32px;border-radius:var(--r)}html.clean .ib svg.i{width:17px;height:17px}
-html.clean header{min-height:52px;padding:10px 14px 10px 20px}html.clean header h1{font-size:14px}
-html.clean .who{height:32px;padding:0 12px 0 8px;border-radius:16px}
-html.clean .log{padding:12px 24px 8px}html.clean .msg{grid-template-columns:24px minmax(0,1fr);gap:10px;margin:18px 0}html.clean .msg .hi{width:24px;height:24px}
-html.clean .me .bb{background:var(--sec);border-radius:20px;padding:9px 14px}
-html.clean form.say{padding:6px 24px 18px}html.clean form.say>.box,html.clean form.say>.att{max-width:760px;margin-left:auto;margin-right:auto}html.clean .mn{left:max(24px,calc(50% - 380px))}
-html.clean .box{border-radius:24px;padding:8px 8px 8px 12px;min-height:50px;align-items:center;background:var(--card);border:1px solid var(--line)}html.clean .box:focus-within{border-color:var(--ring)}html.clean .box textarea{font-size:14px;line-height:22px}
-html.clean .send{width:34px;height:34px}
-html.clean .btn{height:32px;padding:0 14px;border-radius:16px;background:transparent}html.clean .btn.pri{border-color:transparent}
-html.clean dialog{border-radius:18px}html.clean .dh{padding:18px 16px 8px 20px}html.clean .dh b{font-size:15px}html.clean .df{padding:12px 16px 16px 20px}
-html.clean .row{border-radius:var(--r);min-height:36px}html.clean .pop,html.clean .mn{border-radius:12px;padding:5px}html.clean .pop button.row,html.clean .mn .mi{border-radius:7px}
-html.clean input.txt{height:34px;border-radius:17px;padding:0 14px}html.clean .pcard,html.clean .card{border-radius:16px}
-/* 앱 틀 알약(12-02 유건 「앱쉘은 알약 스타일로」): 검색칸·메뉴·방 줄·단추를 끝이 둥근 알약으로 */
-html.clean .srch{height:36px;border-radius:18px;padding:0 14px;margin:2px 10px 8px}html.clean .ni{height:36px;border-radius:18px;padding:0 14px}html.clean .room{border-radius:24px;padding:7px 40px 7px 10px}html.clean .more{border-radius:50%;right:8px}html.clean .rw .badge{right:12px}html.clean .ib{border-radius:50%}html.clean .fold{padding:10px 14px 4px}html.clean .sl{padding:12px 22px 4px}
-html.clean .row{border-radius:18px}html.clean .pop,html.clean .mn{border-radius:18px}html.clean .pop button.row,html.clean .mn .mi{border-radius:14px}
-@media(max-width:680px){html.clean .app{grid-template-columns:minmax(0,1fr)}}
+/* ── 에이지트 테마(12-02 유건 「로고와 어울리는 디자인으로 테마 전체를」): 개념 = 에이전트들의 아지트, 작전 상황판.
+   로고(굵은 그로테스크 A/GIT)를 따라 제목·이름은 Helvetica Neue 굵게, 보조 정보는 고정폭, 색은 종이와 먹 둘, 모서리는 거의 직각.
+   선택은 먹 칸 뒤집기, 구역 표시는 로고의 「/」. 브라우저로 열 때만(html.ag), 오르카 패널은 오르카 테마 그대로 ── */
+html.ag{--bg:#f3f2ee;--side:#f3f2ee;--fg:#0e0e0d;--mutfg:#6d6b66;--line:#0e0e0d1a;--input:#0e0e0d33;--ring:#0e0e0d;--mut:#e7e5df;--acc:#e7e5df;--accfg:#0e0e0d;--sec:#e7e5df;--card:#faf9f6;--pop:#faf9f6;--popfg:#0e0e0d;--pri:#0e0e0d;--prifg:#f3f2ee;--r:5px;
+ --disp:"Helvetica Neue",Helvetica,"Apple SD Gothic Neo",Pretendard,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace}
+@media(prefers-color-scheme:dark){html.ag:not(.light){--bg:#0e0e0d;--side:#0e0e0d;--fg:#eeece6;--mutfg:#8b8983;--line:#eeece61a;--input:#eeece638;--ring:#eeece6;--mut:#1b1b19;--acc:#1b1b19;--accfg:#eeece6;--sec:#1b1b19;--card:#151514;--pop:#181816;--popfg:#eeece6;--pri:#eeece6;--prifg:#0e0e0d}}
+html.ag :focus-visible{outline:2px solid var(--input);outline-offset:1px}html.ag body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Apple SD Gothic Neo",Pretendard,sans-serif}
+html.ag .app{grid-template-columns:284px minmax(0,1fr)}
+/* 왼쪽 */
+html.ag .side{background:var(--side);border-right:1px solid var(--line)}html.ag .sideh{padding:22px 20px 18px;min-height:0}html.ag #lt .logo{height:17px}
+html.ag .newb{margin:0 12px 10px;height:40px;padding:0 14px;border-radius:var(--r);background:var(--pri);color:var(--prifg);font:600 14px/1 var(--disp);gap:10px}html.ag .newb svg.i{color:currentColor;stroke-width:2}html.ag .newb:hover{opacity:.86;background:var(--pri)}
+html.ag .srch{margin:0 12px 4px;height:36px;border-radius:var(--r);background:transparent;border:1px solid var(--line);padding:0 12px}html.ag .srch:focus-within{border-color:var(--input)}
+html.ag .sl{padding:18px 20px 8px;font-size:12px;font-weight:500;color:var(--mutfg)}html.ag .sl::before{content:"/ "}
+html.ag #rooms{padding:0 12px 8px}
+html.ag .room{padding:8px 36px 8px 8px;border-radius:var(--r);gap:12px}html.ag .room:hover{background:var(--acc)}
+html.ag .room.on{background:var(--pri);color:var(--prifg)}html.ag .room.on small{color:inherit;opacity:.62}html.ag .rw:has(.room.on) .more{color:var(--prifg)}html.ag .rw:has(.room.on) .more:hover{background:transparent;opacity:.7}
+html.ag .room b{font:600 14px/1.35 var(--disp);letter-spacing:-.01em}html.ag .room small{font-size:12px;font-variant-numeric:tabular-nums;margin-top:1px}
+html.ag .rw .badge{border-radius:3px;font-family:var(--mono);font-weight:600}html.ag .more{border-radius:4px}
+html.ag .fold{padding:14px 8px 4px;font-size:12px}
+html.ag .sidef{padding:8px 10px 10px 20px;border-top:1px solid var(--line);font-size:12px;color:var(--mutfg);min-height:52px}
+html.ag .ib{width:32px;height:32px;border-radius:var(--r)}html.ag .ib svg.i{width:17px;height:17px}
+/* 첫 화면: 로고가 주인공, 아래에 입력 한 줄 */
+html.ag .home{width:min(760px,100%)}html.ag .hm .logo{height:76px;color:var(--fg)}
+html.ag .hbox{margin-top:44px;border-radius:var(--r);border:1px solid var(--input);background:var(--card);padding:10px 10px 10px 20px;align-items:center}html.ag .hbox:focus-within{border-color:var(--ring)}
+html.ag .hpick{height:36px;border-radius:4px;font-size:13px}html.ag .hbox .send{width:40px;height:40px}
+/* 대화방 */
+html.ag header{min-height:64px;padding:12px 16px 12px 32px;border-bottom:1px solid var(--line)}html.ag header h1{font:800 19px/1.2 var(--disp);letter-spacing:-.025em}
+html.ag .who{height:32px;padding:0 12px 0 8px;border-radius:var(--r);border:1px solid var(--line);font-size:12px;font-variant-numeric:tabular-nums}
+html.ag .log{padding:16px 32px 8px}html.ag .msg{grid-template-columns:24px minmax(0,1fr);gap:12px;margin:22px 0}html.ag .msg .hi{width:24px;height:24px}
+html.ag .msg .h{gap:8px}html.ag .msg .h b{font:700 14px/1 var(--disp);letter-spacing:-.01em}html.ag .msg .h time{font-size:12px;font-variant-numeric:tabular-nums}
+html.ag .me .bb{background:var(--pri);color:var(--prifg);border-radius:var(--r);padding:10px 14px}html.ag .me .bb a{color:inherit}
+html.ag .note{font-size:12px}html.ag .typing{font-size:13px}
+html.ag form.say{padding:8px 32px 24px}html.ag form.say>.box,html.ag form.say>.att{max-width:760px;margin-left:auto;margin-right:auto}html.ag .mn{left:max(32px,calc(50% - 380px))}
+html.ag .box{border-radius:var(--r);border:1px solid var(--input);background:var(--card);padding:8px 8px 8px 12px;min-height:54px;align-items:center}html.ag .box:focus-within{border-color:var(--ring)}html.ag .box textarea{font-size:14px;line-height:22px}
+html.ag .send{width:36px;height:36px;border-radius:4px}html.ag .send svg.i{stroke-width:2.2}
+html.ag .md code{font-family:var(--mono);border-radius:3px}
+/* 단추·창·메뉴 */
+html.ag .btn{height:34px;padding:0 14px;border-radius:var(--r);font-weight:600;background:transparent}html.ag .btn.pri{background:var(--pri);border-color:transparent}
+html.ag dialog{border-radius:10px;width:min(480px,calc(100vw - 24px))}html.ag .dh{padding:20px 16px 10px 22px}html.ag .dh b{font:800 19px/1.2 var(--disp);letter-spacing:-.025em}html.ag .df{padding:12px 16px 16px 22px}
+html.ag .pc>h2{font-size:12px;font-weight:500;color:var(--mutfg);padding:10px 8px 6px}html.ag .pc>h2::before{content:"/ "}
+html.ag .set h3{font-size:12px;font-weight:500;padding:8px}html.ag .set h3::before{content:"/ "}
+html.ag .row{border-radius:4px;min-height:36px}html.ag .pop,html.ag .mn{border-radius:8px;padding:4px}html.ag .pop button.row,html.ag .mn .mi{border-radius:4px}
+html.ag .cb{border-radius:3px}html.ag input.txt{height:34px;border-radius:var(--r)}html.ag .pcard,html.ag .card{border-radius:10px}
+@media(max-width:680px){html.ag .app{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
 <div class="app" id="app">
   <aside class="side">
     <div class="sideh"><b id="lt"></b></div>
+    <button class="newb" id="new" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span id="nNew"></span></button>
     <label class="srch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" autocomplete="off"></label>
-    <nav class="nav"><button class="ni" id="new" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V12"/><path d="M18.4 3.6a2 2 0 0 1 2.9 2.9L13 14.8l-3.6.8.8-3.6z"/></svg><span id="nNew"></span></button><button class="ni" id="gear" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span id="nSet"></span></button></nav>
     <div class="sl" id="sl"></div>
     <div id="rooms"></div>
-    <div class="sidef" id="desk"></div>
+    <div class="sidef"><span id="desk"></span><button class="ib" id="gear" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
   </aside>
   <main>
     <header id="head" hidden>
@@ -160,7 +182,7 @@ const $=i=>document.getElementById(i),E=(t,c,x)=>{const e=document.createElement
 let T='';try{T=localStorage.t||''}catch{}
 if(/^#[0-9a-f]{48}$/.test(location.hash)){T=location.hash.slice(1);try{localStorage.t=T}catch{};history.replaceState(0,'',location.pathname)}
 const PANEL=!!(window.orca&&orca.plugin)
-if(!PANEL&&new URLSearchParams(location.search).get('clean')!=='0')document.documentElement.classList.add('clean')   // 브라우저에서만 깔끔한 앱 틀(12-02)
+if(!PANEL&&new URLSearchParams(location.search).get('theme')!=='orca')document.documentElement.classList.add('ag')   // 브라우저에서만 에이지트 테마(12-02)
 async function api(p,b){if(PANEL){const r=await orca.plugin.request('at',b===undefined?{path:p}:{path:p,body:b});if(!r.ok)throw Error(r.data&&r.data.error||S.disc);return r.data}
 const r=await fetch('/api/'+p,{method:b===undefined?'GET':'POST',headers:{'x-agenttalk':T,'content-type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
 const ASSET=PANEL?'assets/':'/assets/',IMG={}
@@ -386,7 +408,7 @@ out.push(tl)
 const sv=E('div','sec');sv.append(E('h3','',S.server));const on=SET.server.autostart;sv.append(srow('aigit','AIGIT'+(SET.server.version?' '+SET.server.version:''),on?S.autoOn:S.autoOff,SBUSY==='server'?busy('server'):on?(()=>{const w=E('span','on');w.append(E('span','dot ok'),S.srvOn);return w})():cbtn(S.turnOn,1,()=>act('autostart',{},'server'))));if(SMSG&&SMSG.k==='server')sv.append(E('div','smsg'+(SMSG.bad?' bad':''),SMSG.t));out.push(sv)
 if(SMSG&&!SMSG.k&&SMSG.t)out.push(E('div','smsg'+(SMSG.bad?' bad':''),SMSG.t))
 $('set').replaceChildren(...out)}
-$('nSet').textContent=S.setT;$('gear').onclick=openSet;$('sx').onclick=()=>$('sdlg').close()
+$('gear').title=S.setT;$('gear').onclick=openSet;$('sx').onclick=()=>$('sdlg').close()
 $('new').onclick=$('new2').onclick=openNew;$('x').onclick=()=>$('dlg').close()
 $('open').onclick=async()=>{const who=[...$('pick').querySelectorAll('.cb:checked:not(:disabled)')].map(c=>({machine:c.dataset.m,key:c.dataset.k}));$('open').disabled=true;try{if(ADD){await api('rooms/'+ADD+'/add',{who});$('dlg').close();last='';await room()}else{const r=await api('rooms',{kind:'chat',who});$('dlg').close();if(HOMEMSG){await api('rooms/'+r.id+'/tell',{text:HOMEMSG});HOMEMSG='';$('ht').value=''}pick(r.id)}}catch(x){$('sel').textContent=x.message;$('open').disabled=false}}
 // ---- 갱신 ----
