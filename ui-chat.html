@@ -89,63 +89,51 @@ input.txt{width:100%;height:32px;border:1px solid var(--input);border-radius:cal
 @media(max-width:680px){.app{grid-template-columns:minmax(0,1fr)}main{display:none}.inroom .side{display:none}.inroom main{display:flex}.back{display:grid}}
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}::-webkit-scrollbar-track{background:transparent}
 
-/* ── 글래스(12-02 유건 「애플 오리지널 글래스모피즘 스타일과 컴포넌트들로 적용」): 브라우저로 열 때만(html.glass). 오르카 패널은 오르카 테마 그대로 ── */
-html.glass{--glthick:rgba(250,251,252,.9);--accent:#21dbb9;--accfg2:#03241e;--gl:rgba(255,255,255,.62);--gl2:rgba(255,255,255,.42);--glh:rgba(255,255,255,.78);--rim:rgba(255,255,255,.9);--rim2:rgba(255,255,255,.35);--gsh:0 1px 1px rgba(16,24,40,.04),0 10px 30px rgba(16,24,40,.10);
- --wall:radial-gradient(900px 600px at 8% -10%,rgba(33,219,185,.30),transparent 60%),radial-gradient(800px 700px at 105% 10%,rgba(99,102,241,.22),transparent 60%),radial-gradient(900px 700px at 60% 120%,rgba(244,114,182,.16),transparent 60%),linear-gradient(180deg,#eef2f6,#e6ebf1);
- --fg:#0b0f14;--mutfg:#5b6573;--line:rgba(15,23,42,.08);--input:rgba(15,23,42,.10);--pop:rgba(255,255,255,.72);--popfg:#0b0f14;--mut:rgba(15,23,42,.05);--acc:rgba(15,23,42,.05);--accfg:#0b0f14;--pri:#0b0f14;--prifg:#fff;--r:14px}
-@media(prefers-color-scheme:dark){html.glass:not(.light){--glthick:rgba(34,36,42,.92);--gl:rgba(28,30,36,.46);--gl2:rgba(255,255,255,.06);--glh:rgba(255,255,255,.12);--rim:rgba(255,255,255,.22);--rim2:rgba(255,255,255,.05);--gsh:0 1px 1px rgba(0,0,0,.2),0 18px 50px rgba(0,0,0,.45);
- --wall:radial-gradient(900px 640px at 4% -14%,rgba(33,219,185,.34),transparent 62%),radial-gradient(820px 720px at 108% 6%,rgba(99,102,241,.34),transparent 62%),radial-gradient(960px 720px at 52% 128%,rgba(236,72,153,.22),transparent 62%),linear-gradient(180deg,#0b0d12,#07080b);
- --fg:#f2f4f7;--mutfg:#9aa3af;--line:rgba(255,255,255,.08);--input:rgba(255,255,255,.12);--pop:rgba(30,32,38,.62);--popfg:#f2f4f7;--mut:rgba(255,255,255,.07);--acc:rgba(255,255,255,.08);--accfg:#fff;--pri:#f2f4f7;--prifg:#0b0f14}}
-html.glass body{background:var(--wall) fixed;font:14px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Apple SD Gothic Neo",Pretendard,sans-serif;letter-spacing:-.005em}
-html.glass .app{gap:12px;padding:12px;grid-template-columns:288px minmax(0,1fr)}
-/* 유리 판: 반투명 면 + 뒤 흐림 + 가장자리 빛(위가 밝고 아래로 옅어지는 테두리) */
-html.glass .side,html.glass main,html.glass dialog,html.glass .pop,html.glass .mn,html.glass .box{position:relative;background:var(--gl);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);box-shadow:var(--gsh);border:0}
-html.glass .side::before,html.glass main::before,html.glass dialog::before,html.glass .pop::before,html.glass .mn::before,html.glass .box::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(180deg,var(--rim),var(--rim2) 40%,var(--rim2) 70%,var(--rim));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
-html.glass .side{border-radius:26px;border-right:0}
-html.glass main{border-radius:26px;overflow:hidden}
-html.glass .sideh{padding:16px 12px 10px 20px}html.glass #lt .logo{height:13px}
-/* 둥근 아이콘 단추 */
-html.glass .ib{width:34px;height:34px;border-radius:50%;color:var(--fg);background:var(--gl2);box-shadow:inset 0 0 0 .5px var(--rim2)}html.glass .ib:hover{background:var(--glh)}html.glass .ib svg.i{width:17px;height:17px;stroke-width:1.7}
-html.glass .hb{gap:6px}
-/* 방 목록 */
-html.glass #rooms{padding:2px 10px 10px}html.glass .room{padding:9px 40px 9px 10px;border-radius:16px;gap:12px}html.glass .room:hover{background:var(--acc)}
-html.glass .room.on{background:var(--glh);box-shadow:inset 0 0 0 .5px var(--rim2),0 1px 2px rgba(0,0,0,.06)}html.glass .room b{font-weight:600;font-size:14px}html.glass .room small{font-size:12px}
-html.glass .rlogo{width:32px;height:32px}html.glass .rlogo .hi{width:28px;height:28px}html.glass .rlogo.two .hi{width:21px;height:21px}
-html.glass .rw .badge{background:var(--accent);color:var(--accfg2);height:20px;min-width:20px;border-radius:10px;line-height:20px}
-html.glass .more{width:28px;height:28px;border-radius:50%}html.glass .more:hover{background:var(--glh)}
-html.glass .sidef{padding:10px 20px 16px}
-/* 머리줄·대화 */
-html.glass header{border-bottom:0;padding:14px 14px 10px 20px;min-height:60px;background:linear-gradient(var(--gl),transparent)}html.glass header h1{font-size:15px}
-html.glass .who{height:34px;padding:0 12px 0 8px;border:0;border-radius:17px;background:var(--gl2);box-shadow:inset 0 0 0 .5px var(--rim2)}html.glass .who:hover{background:var(--glh)}
-html.glass .log{padding:8px 20px 96px}html.glass .msg{grid-template-columns:24px minmax(0,1fr);gap:10px;margin:18px 0}html.glass .msg .hi{width:24px;height:24px}
-html.glass .me .bb{background:var(--glh);border-radius:22px 22px 8px 22px;padding:10px 14px;box-shadow:inset 0 0 0 .5px var(--rim2),0 1px 2px rgba(0,0,0,.05)}
-html.glass .md code{background:var(--mut);border-radius:6px}
-/* 입력창: 떠 있는 알약 유리(아래 대화가 비쳐 보임) */
-html.glass form.say{position:absolute;left:50%;bottom:0;translate:-50% 0;width:min(800px,100%);padding:12px 20px 18px;background:none}html.glass .mn{left:20px}
-html.glass .box{border-radius:28px;padding:8px 8px 8px 10px;min-height:52px;align-items:center}html.glass .box:focus-within{box-shadow:var(--gsh),0 0 0 3px rgba(33,219,185,.25)}
-html.glass .box textarea{font-size:14px;line-height:22px}
-html.glass .send{width:36px;height:36px;background:var(--accent);color:var(--accfg2);box-shadow:0 2px 8px rgba(33,219,185,.35)}html.glass .send svg.i{stroke-width:2.2}
-/* 버튼: 알약 */
-html.glass .btn{height:34px;padding:0 16px;border-radius:17px;border:0;background:var(--gl2);box-shadow:inset 0 0 0 .5px var(--rim2);font-weight:500}html.glass .btn:hover{background:var(--glh)}
-html.glass .btn.pri{background:var(--accent);color:var(--accfg2);box-shadow:0 2px 10px rgba(33,219,185,.3)}html.glass .btn.pri:hover{filter:brightness(1.05);opacity:1}
-/* 대화 상자·메뉴 */
-html.glass dialog{border-radius:30px;width:min(480px,calc(100vw - 24px))}html.glass dialog::backdrop{background:rgba(0,0,0,.18);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-html.glass .dh{padding:20px 16px 8px 24px}html.glass .dh b{font-size:17px;font-weight:600}html.glass .pick{padding:4px 12px 12px}html.glass .df{border-top:0;padding:12px 16px 16px 24px}
-html.glass .row{border-radius:14px;min-height:40px;padding:8px 10px}html.glass .row:hover{background:var(--acc)}
-html.glass .pop{position:fixed}html.glass .mn{position:absolute}
-html.glass .pop,html.glass .mn{border-radius:18px;padding:6px;background:var(--glthick);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%)}   /* 메뉴는 두꺼운 유리(뒤 글이 읽히지 않게) */html.glass .pop button.row,html.glass .mn .mi{border-radius:12px}
-/* 동그란 체크 */
-html.glass .cb{width:20px;height:20px;border-radius:50%;border:1.5px solid var(--input);background:transparent}html.glass .cb:checked{background:var(--accent);border-color:var(--accent)}html.glass .cb:checked::after{border-color:var(--accfg2)}
-html.glass .set .srow+.srow{border-top-color:var(--line)}html.glass input.txt{height:36px;border-radius:18px;border:0;background:var(--mut);padding:0 14px}
-html.glass .pcard,html.glass .card{background:var(--gl2);border:0;box-shadow:inset 0 0 0 .5px var(--rim2);border-radius:20px}
-html.glass ::-webkit-scrollbar-thumb{background:rgba(127,127,127,.25)}
-@media(max-width:680px){html.glass .app{padding:0;gap:0}html.glass .side,html.glass main{border-radius:0}}
+/* 새 요소(패널·브라우저 공통, 색은 테마 변수) */
+.srch{display:flex;align-items:center;gap:8px;margin:2px 10px 6px;height:34px;padding:0 10px;border-radius:calc(var(--r) + 1px);background:var(--mut);color:var(--mutfg)}.srch input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--fg);font:inherit}.srch input::placeholder{color:var(--mutfg)}.srch input::-webkit-search-cancel-button{display:none}
+.nav{display:grid;gap:1px;padding:2px 8px 6px}.ni{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:var(--r);color:var(--fg);text-align:left}.ni:hover{background:var(--acc)}.ni svg.i{color:var(--mutfg)}
+.sl{padding:12px 18px 4px;font-size:12px;color:var(--mutfg)}
+.empty{display:flex;height:100%;overflow:auto;padding:24px 0}
+.home{width:min(820px,100%);padding:0 24px;display:flex;flex-direction:column;align-items:center;margin:auto}
+.hm .hi{width:52px;height:52px;color:var(--mutfg);opacity:.5}
+.hbox{width:100%;display:flex;align-items:flex-end;gap:6px;margin-top:28px;padding:9px 9px 9px 20px;border:1px solid var(--line);border-radius:26px;background:var(--card)}.hbox:focus-within{border-color:var(--ring)}
+.hbox textarea{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--fg);font:inherit;font-size:15px;resize:none;field-sizing:content;max-height:180px;min-height:24px;line-height:24px;padding:5px 0}.hbox textarea::placeholder{color:var(--mutfg)}
+.hpick{height:34px;padding:0 12px;border-radius:17px;display:flex;align-items:center;gap:6px;color:var(--mutfg);font-size:13px;flex:none}.hpick:hover{background:var(--acc);color:var(--fg)}.hbox .send{width:34px;height:34px}
+.htabs{width:100%;display:flex;align-items:center;margin:56px 0 12px}.seg{display:inline-flex;gap:4px}.seg button{height:30px;padding:0 13px;border-radius:15px;color:var(--mutfg);font-size:13px}.seg button:hover{color:var(--fg)}.seg button.on{background:var(--mut);color:var(--fg)}
+.cards{width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.cards .first{grid-column:1/-1;padding:24px 0}
+.hc{--cb:var(--sec);position:relative;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;text-align:left;height:172px;overflow:hidden;padding:12px 14px;border-radius:14px;background:var(--cb)}.hc:hover{--cb:var(--acc)}
+.hc::after{content:"";position:absolute;left:0;right:0;bottom:0;height:40px;background:linear-gradient(transparent,var(--cb));pointer-events:none}
+.hc .k{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mutfg)}.hc .k .ago{flex:1}.hc .k .rlogo{width:20px;height:20px}.hc .k .rlogo .hi{width:18px;height:18px}.hc .k .rlogo.two .hi{width:14px;height:14px}
+.hc b{display:block;margin-top:8px;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hc p{margin:6px 0 0;font-size:12.5px;line-height:1.55;color:var(--mutfg);white-space:pre-wrap;overflow-wrap:anywhere}.hc p i{font-style:normal;color:var(--fg)}
+/* ── 깔끔한 앱 틀(12-02 유건 「앱쉘은 이 스타일 유지하고 글래스모피즘 말고 깔끔하게」, 버튼은 민트 없이 무채색): 브라우저로 열 때만(html.clean). 오르카 패널은 오르카 테마 그대로 ── */
+html.clean{--bg:#fff;--side:#f9f9f9;--fg:#0d0d0d;--mutfg:#6e6e6e;--line:#ebebeb;--input:#dedede;--ring:#c4c4c4;--mut:#f2f2f2;--acc:#ececec;--accfg:#0d0d0d;--sec:#f4f4f4;--card:#fff;--pop:#fff;--popfg:#0d0d0d;--pri:#0d0d0d;--prifg:#fff;--r:9px}
+@media(prefers-color-scheme:dark){html.clean:not(.light){--bg:#1e1e1e;--side:#181818;--fg:#ececec;--mutfg:#9a9a9a;--line:#ffffff14;--input:#ffffff1f;--ring:#ffffff40;--mut:#2a2a2a;--acc:#2e2e2e;--accfg:#fff;--sec:#262626;--card:#262626;--pop:#262626;--popfg:#ececec;--pri:#ececec;--prifg:#141414}}
+html.clean body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Apple SD Gothic Neo",Pretendard,sans-serif}
+html.clean .app{grid-template-columns:272px minmax(0,1fr)}
+html.clean .side{background:var(--side)}html.clean .sideh{padding:16px 16px 12px 18px;min-height:52px}html.clean #lt .logo{height:13px}
+html.clean #rooms{padding:0 8px 8px}html.clean .room{padding:7px 36px 7px 10px;border-radius:var(--r)}html.clean .room:hover{background:var(--acc)}html.clean .room.on{background:var(--acc)}html.clean .room b{font-size:13.5px}
+html.clean .ib{width:32px;height:32px;border-radius:var(--r)}html.clean .ib svg.i{width:17px;height:17px}
+html.clean header{min-height:52px;padding:10px 14px 10px 20px}html.clean header h1{font-size:14px}
+html.clean .who{height:32px;padding:0 12px 0 8px;border-radius:16px}
+html.clean .log{padding:12px 24px 8px}html.clean .msg{grid-template-columns:24px minmax(0,1fr);gap:10px;margin:18px 0}html.clean .msg .hi{width:24px;height:24px}
+html.clean .me .bb{background:var(--sec);border-radius:20px;padding:9px 14px}
+html.clean form.say{padding:6px 24px 18px}html.clean form.say>.box,html.clean form.say>.att{max-width:760px;margin-left:auto;margin-right:auto}html.clean .mn{left:max(24px,calc(50% - 380px))}
+html.clean .box{border-radius:24px;padding:8px 8px 8px 12px;min-height:50px;align-items:center;background:var(--card);border:1px solid var(--line)}html.clean .box:focus-within{border-color:var(--ring)}html.clean .box textarea{font-size:14px;line-height:22px}
+html.clean .send{width:34px;height:34px}
+html.clean .btn{height:32px;padding:0 14px;border-radius:16px;background:transparent}html.clean .btn.pri{border-color:transparent}
+html.clean dialog{border-radius:18px}html.clean .dh{padding:18px 16px 8px 20px}html.clean .dh b{font-size:15px}html.clean .df{padding:12px 16px 16px 20px}
+html.clean .row{border-radius:var(--r);min-height:36px}html.clean .pop,html.clean .mn{border-radius:12px;padding:5px}html.clean .pop button.row,html.clean .mn .mi{border-radius:7px}
+html.clean input.txt{height:34px;border-radius:17px;padding:0 14px}html.clean .pcard,html.clean .card{border-radius:16px}
+@media(max-width:680px){html.clean .app{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
 <div class="app" id="app">
   <aside class="side">
-    <div class="sideh"><b id="lt"></b><span class="hb"><button class="ib" id="gear" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button><button class="ib" id="new" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V12"/><path d="M18.4 3.6a2 2 0 0 1 2.9 2.9L13 14.8l-3.6.8.8-3.6z"/></svg></button></span></div>
+    <div class="sideh"><b id="lt"></b></div>
+    <label class="srch"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" autocomplete="off"></label>
+    <nav class="nav"><button class="ni" id="new" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5V12"/><path d="M18.4 3.6a2 2 0 0 1 2.9 2.9L13 14.8l-3.6.8.8-3.6z"/></svg><span id="nNew"></span></button><button class="ni" id="gear" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span id="nSet"></span></button></nav>
+    <div class="sl" id="sl"></div>
     <div id="rooms"></div>
     <div class="sidef" id="desk"></div>
   </aside>
@@ -155,7 +143,7 @@ html.glass ::-webkit-scrollbar-thumb{background:rgba(127,127,127,.25)}
       <div class="t"><h1 id="title"></h1></div>
       <button class="who" id="who" type="button"><span class="stack" id="stack"></span><span id="cnt"></span></button>
     </header>
-    <div class="log" id="log"><div class="empty" id="empty"><svg class="i" viewBox="0 0 24 24" style="width:24px;height:24px"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><button class="btn pri" id="new2" type="button"></button></div></div>
+    <div class="log" id="log"><div class="empty" id="empty"><div class="home"><span class="hm" id="hm"></span><form class="hbox" id="hf"><textarea id="ht" rows="1"></textarea><button class="hpick" id="hp" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span id="hpl"></span></button><button class="send" id="hgo" type="submit"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form><div class="htabs"><span class="seg" id="seg"><button type="button" class="on" data-t="r"></button><button type="button" data-t="p"></button></span></div><div class="cards" id="cards"></div><button id="new2" type="button" hidden></button></div></div></div>
     <form class="say" id="say" hidden><div class="mn" id="mn" hidden role="listbox"></div><div class="att" id="att" hidden></div><div class="box"><button class="ib attb" id="attb" type="button"><svg class="i" viewBox="0 0 24 24"><path d="m21.4 11.6-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg></button><input type="file" id="file" multiple hidden><textarea id="text" rows="1"></textarea><button class="send" id="go" type="submit"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></form>
   </main>
 </div>
@@ -165,9 +153,9 @@ html.glass ::-webkit-scrollbar-thumb{background:rgba(127,127,127,.25)}
 <script>
 // ---- 언어: 오르카 설정(패널) 또는 브라우저 언어를 따른다 ----
 const LANG=((new URLSearchParams(location.search).get('lang'))||(window.orca&&orca.locale)||navigator.language||'ko').toLowerCase().startsWith('ko')?'ko':'en'   // ?lang=en|ko 로 직접 정할 수도 있다
-const S={ko:{rooms:'대화',newc:'새 대화',dotsNeed:'슬랙으로 내 닷과 대화합니다',slackTok:'슬랙 사용자 토큰 (xoxp-…)',next:'다음',noDm:'앱과의 DM이 없습니다. 슬랙에서 닷에게 먼저 말을 걸어 주세요.',setT:'설정',agents:'에이전트',tools:'다른 도구',server:'대화방 서버',connect:'연결',disconnect:'빼기',connected:'연결됨',notInst:'설치 안 됨',recheck:'다시 확인',autoOn:'로그인할 때 자동으로 켜짐',autoOff:'로그인할 때 자동으로 켜기',turnOn:'켜기',phone:'휴대폰 번호',getCode:'문자 받기',codeSent:'문자로 온 코드를 넣어 주세요',verify:'확인',needLogin:'피클 계정으로 로그인합니다',loading:'확인하는 중…',srvOn:'켜짐',first:'에이전트를 골라 첫 대화를 시작하세요',pickT:'새 대화',open:'열기',sel:n=>n?`${n}명 선택`:'에이전트를 고르세요',none:'초대할 수 있는 세션이 없습니다',noconn:'연결 안 됨',members:'참가자',ph:'메시지 입력',phAt:'메시지 입력 · @이름으로 지목',me:'나',typing:n=>`${n} 답하는 중`,desk:'Claude 앱 세션 초대 꺼짐',deskOk:'',disc:'연결 끊김',rename:'이름 바꾸기',unread:n=>`안 읽은 메시지 ${n}개`,pin:'고정',unpin:'고정 해제',plugOn:'다른 도구에 보이기',plugOff:'다른 도구에서 숨기기',kick:'내보내기',addT:'참가자 추가',add:'추가',inRoom:'참여 중',del:'삭제',save:'저장',cancel:'취소',archive:'보관',unarchive:'보관 해제',archived:n=>`보관된 대화 ${n}`,delQ:'이 대화를 지울까요?',ok:'대기',busy:'일하는 중',bad:'확인 필요',off:'쉬는 중',invited:'초대 중',left:'나감',absent:'오지 않음',needDesk:'소집 담당 필요',
+const S={ko:{search:'검색',homePh:'에이전트에게 보낼 첫 글을 쓰세요',pickA:'에이전트',recent:'최근',pinned:'고정',rooms:'대화',newc:'새 대화',dotsNeed:'슬랙으로 내 닷과 대화합니다',slackTok:'슬랙 사용자 토큰 (xoxp-…)',next:'다음',noDm:'앱과의 DM이 없습니다. 슬랙에서 닷에게 먼저 말을 걸어 주세요.',setT:'설정',agents:'에이전트',tools:'다른 도구',server:'대화방 서버',connect:'연결',disconnect:'빼기',connected:'연결됨',notInst:'설치 안 됨',recheck:'다시 확인',autoOn:'로그인할 때 자동으로 켜짐',autoOff:'로그인할 때 자동으로 켜기',turnOn:'켜기',phone:'휴대폰 번호',getCode:'문자 받기',codeSent:'문자로 온 코드를 넣어 주세요',verify:'확인',needLogin:'피클 계정으로 로그인합니다',loading:'확인하는 중…',srvOn:'켜짐',first:'에이전트를 골라 첫 대화를 시작하세요',pickT:'새 대화',open:'열기',sel:n=>n?`${n}명 선택`:'에이전트를 고르세요',none:'초대할 수 있는 세션이 없습니다',noconn:'연결 안 됨',members:'참가자',ph:'메시지 입력',phAt:'메시지 입력 · @이름으로 지목',me:'나',typing:n=>`${n} 답하는 중`,desk:'Claude 앱 세션 초대 꺼짐',deskOk:'',disc:'연결 끊김',rename:'이름 바꾸기',unread:n=>`안 읽은 메시지 ${n}개`,pin:'고정',unpin:'고정 해제',plugOn:'다른 도구에 보이기',plugOff:'다른 도구에서 숨기기',kick:'내보내기',addT:'참가자 추가',add:'추가',inRoom:'참여 중',del:'삭제',save:'저장',cancel:'취소',archive:'보관',unarchive:'보관 해제',archived:n=>`보관된 대화 ${n}`,delQ:'이 대화를 지울까요?',ok:'대기',busy:'일하는 중',bad:'확인 필요',off:'쉬는 중',invited:'초대 중',left:'나감',absent:'오지 않음',needDesk:'소집 담당 필요',
 card:{choice:'선택',approval:'승인 요청',otp:'인증번호',login:'로그인',browser:'피클 브라우저',card:'카드'},cs:{pending:'',sending:'보내는 중',answered:'답함',expired:'만료됨'},done:'다 했어요',reopen:'다시 열어 달라고 하기',openB:'피클 브라우저 열기',send:'보내기',code:'코드',loginNote:'아이디·비밀번호 로그인은 휴대폰 피클 앱에서 해 주세요. 비밀번호는 휴대폰 안에서 암호화돼 저장돼요.',loginWith:n=>`${n}로 로그인`,loginT:s=>`${s} 로그인`,forgot:'로그인 정보가 기억나지 않으시나요?',forgotT:['아이디가 기억나지 않아요','비밀번호를 모르겠어요'],otpQ:'인증번호가 필요해요',loginQ:s=>`${s} 로그인이 필요해요`},
-en:{rooms:'Chats',newc:'New chat',dotsNeed:'Talks to your dot through Slack',slackTok:'Slack user token (xoxp-…)',next:'Next',noDm:'No app DMs found. Message your dot in Slack first.',setT:'Settings',agents:'Agents',tools:'Other tools',server:'Chat server',connect:'Connect',disconnect:'Remove',connected:'Connected',notInst:'Not installed',recheck:'Check again',autoOn:'Starts when you log in',autoOff:'Start when you log in',turnOn:'Turn on',phone:'Phone number',getCode:'Send code',codeSent:'Enter the code from the text message',verify:'Verify',needLogin:'Sign in with your Pickle account',loading:'Checking…',srvOn:'Running',first:'Pick agents to start your first chat',pickT:'New chat',open:'Open',sel:n=>n?`${n} selected`:'Pick agents',none:'No sessions to invite',noconn:'Not connected',members:'Members',ph:'Message',phAt:'Message · @name to mention',me:'Me',typing:n=>`${n} is replying`,desk:'Claude app invites off',deskOk:'',disc:'Disconnected',rename:'Rename',unread:n=>`${n} unread`,pin:'Pin',unpin:'Unpin',plugOn:'Show to other tools',plugOff:'Hide from other tools',kick:'Remove',addT:'Add people',add:'Add',inRoom:'In chat',del:'Delete',save:'Save',cancel:'Cancel',archive:'Archive',unarchive:'Unarchive',archived:n=>`Archived ${n}`,delQ:'Delete this chat?',ok:'Ready',busy:'Working',bad:'Needs attention',off:'Resting',invited:'Invited',left:'Left',absent:'Didn\'t join',needDesk:'Needs desk',
+en:{search:'Search',homePh:'Write a first message for your agents',pickA:'Agents',recent:'Recent',pinned:'Pinned',rooms:'Chats',newc:'New chat',dotsNeed:'Talks to your dot through Slack',slackTok:'Slack user token (xoxp-…)',next:'Next',noDm:'No app DMs found. Message your dot in Slack first.',setT:'Settings',agents:'Agents',tools:'Other tools',server:'Chat server',connect:'Connect',disconnect:'Remove',connected:'Connected',notInst:'Not installed',recheck:'Check again',autoOn:'Starts when you log in',autoOff:'Start when you log in',turnOn:'Turn on',phone:'Phone number',getCode:'Send code',codeSent:'Enter the code from the text message',verify:'Verify',needLogin:'Sign in with your Pickle account',loading:'Checking…',srvOn:'Running',first:'Pick agents to start your first chat',pickT:'New chat',open:'Open',sel:n=>n?`${n} selected`:'Pick agents',none:'No sessions to invite',noconn:'Not connected',members:'Members',ph:'Message',phAt:'Message · @name to mention',me:'Me',typing:n=>`${n} is replying`,desk:'Claude app invites off',deskOk:'',disc:'Disconnected',rename:'Rename',unread:n=>`${n} unread`,pin:'Pin',unpin:'Unpin',plugOn:'Show to other tools',plugOff:'Hide from other tools',kick:'Remove',addT:'Add people',add:'Add',inRoom:'In chat',del:'Delete',save:'Save',cancel:'Cancel',archive:'Archive',unarchive:'Unarchive',archived:n=>`Archived ${n}`,delQ:'Delete this chat?',ok:'Ready',busy:'Working',bad:'Needs attention',off:'Resting',invited:'Invited',left:'Left',absent:'Didn\'t join',needDesk:'Needs desk',
 card:{choice:'Choice',approval:'Approval',otp:'Code',login:'Login',browser:'Pickle browser',card:'Card'},cs:{pending:'',sending:'Sending',answered:'Answered',expired:'Expired'},done:'Done',reopen:'Ask to reopen',openB:'Open Pickle browser',send:'Send',code:'Code',loginNote:'Sign in with ID and password in the Pickle app on your phone. The password is encrypted on the phone.',loginWith:n=>`Continue with ${n}`,loginT:s=>`Sign in to ${s}`,forgot:'Can\'t remember your login?',forgotT:['아이디가 기억나지 않아요','비밀번호를 모르겠어요'],otpQ:'A verification code is needed',loginQ:s=>`Sign in to ${s}`}}[LANG]
 document.documentElement.lang=LANG;document.title=LANG==='ko'?'에이지트':'AIGIT'
 const $=i=>document.getElementById(i),E=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
@@ -175,7 +163,7 @@ const $=i=>document.getElementById(i),E=(t,c,x)=>{const e=document.createElement
 let T='';try{T=localStorage.t||''}catch{}
 if(/^#[0-9a-f]{48}$/.test(location.hash)){T=location.hash.slice(1);try{localStorage.t=T}catch{};history.replaceState(0,'',location.pathname)}
 const PANEL=!!(window.orca&&orca.plugin)
-if(!PANEL&&new URLSearchParams(location.search).get('glass')!=='0')document.documentElement.classList.add('glass')   // 브라우저에서만 글래스(12-02)
+if(!PANEL&&new URLSearchParams(location.search).get('clean')!=='0')document.documentElement.classList.add('clean')   // 브라우저에서만 깔끔한 앱 틀(12-02)
 async function api(p,b){if(PANEL){const r=await orca.plugin.request('at',b===undefined?{path:p}:{path:p,body:b});if(!r.ok)throw Error(r.data&&r.data.error||S.disc);return r.data}
 const r=await fetch('/api/'+p,{method:b===undefined?'GET':'POST',headers:{'x-agenttalk':T,'content-type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
 const ASSET=PANEL?'assets/':'/assets/',IMG={}
@@ -243,7 +231,7 @@ const tm=t=>new Date(t).toLocaleTimeString(LANG==='ko'?'ko-KR':'en-US',{hour:'nu
 // ---- 상태 ----
 const EMPTY=$('empty')   // 방을 열면 DOM에서 빠지므로 처음에 붙잡아 둔다(12-01: 목록으로 돌아올 때 「null」이 찍힘)
 let cur=null,last='',rl='',D=false,R=null
-$('lt').textContent=S.rooms;
+$('lt').textContent=S.rooms;$('q').placeholder=S.search;$('nNew').textContent=S.newc;$('sl').textContent=S.rooms;$('ht').placeholder=S.homePh;$('hpl').textContent=S.pickA;$('seg').children[0].textContent=S.recent;$('seg').children[1].textContent=S.pinned;$('hm').append(hicon('aigit',''));
 // 패널 머리 로고: assets/aigit.svg가 있으면 글자 대신 넣는다.
 // 그림 안의 색은 모두 currentColor로 바꿔 패널 글자색(테마)을 따른다. 파일이 없으면 「대화」 글자 그대로
 fetch(ASSET+'aigit.svg?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>{if(!t)return;const d=new DOMParser().parseFromString(t,'image/svg+xml').documentElement;if(!d||d.tagName.toLowerCase()!=='svg')return
@@ -251,7 +239,7 @@ d.querySelectorAll('script,foreignObject,style,title,animate,set,animateTransfor
 if(!d.getAttribute('viewBox')&&d.getAttribute('width')&&d.getAttribute('height'))d.setAttribute('viewBox',`0 0 ${parseFloat(d.getAttribute('width'))} ${parseFloat(d.getAttribute('height'))}`);d.removeAttribute('width');d.removeAttribute('height');d.setAttribute('class','logo');d.setAttribute('role','img');d.setAttribute('aria-label','AIGIT');$('lt').replaceChildren(d);$('lt').title=S.rooms}).catch(()=>{});$('new2').textContent=S.newc;$('dt').textContent=S.pickT;$('open').textContent=S.open;$('new').title=$('new').ariaLabel=S.newc;$('cnt').title=S.members
 const nm=r=>r.title||(r.kind==='chat'?r.people.filter(p=>p.state!=='left').map(p=>pn(p.name,p.machine)).join(', '):r.topic)
 let ARC=false,EDIT=null
-async function rooms(){const j=await api('rooms');D=j.desk;const pk=JSON.stringify(j.profiles||{});if(pk!==JSON.stringify(PROF)){PROF=j.profiles||{};rl='';last=''}$('desk').textContent=D?S.deskOk:S.desk;const vis=j.rooms.filter(r=>!r.archived),arc=j.rooms.filter(r=>r.archived),k=JSON.stringify([cur,ARC,EDIT,j.rooms.map(r=>[r.id,r.title,r.topic,r.status,r.count,r.hs,r.archived,r.pin,r.lastAt,r.plugins,r.id===cur?0:r.unread])]);if(k===rl||EDIT||DRAG)return;rl=k;LIST=j.rooms
+async function rooms(){const j=await api('rooms');D=j.desk;const pk=JSON.stringify(j.profiles||{});if(pk!==JSON.stringify(PROF)){PROF=j.profiles||{};rl='';last=''}$('desk').textContent=D?S.deskOk:S.desk;const vis=j.rooms.filter(r=>!r.archived),arc=j.rooms.filter(r=>r.archived),k=JSON.stringify([cur,ARC,EDIT,j.rooms.map(r=>[r.id,r.title,r.topic,r.status,r.count,r.hs,r.archived,r.pin,r.lastAt,r.plugins,r.id===cur?0:r.unread])]);if(k===rl+QF||EDIT||DRAG)return;rl=k+QF;LIST=j.rooms
 const at=r=>r.lastAt||r.createdAt,dk=r=>new Date(at(r)).toDateString(),same={};   // 날짜·시간은 마지막으로 메시지를 주고받은 때(12-01)
 for(const r of j.rooms)same[dk(r)]=(same[dk(r)]||0)+1   // 같은 날짜가 둘 이상이면 시간도(12-01)
 const row=r=>{const w=E('div','rw'),b=E('button','room'+(r.id===cur?' on':''));b.type='button';const hs=[...new Set(r.hs||[])].slice(0,2),lg=E('span','rlogo'+(hs.length>1?' two':''));lg.append(...hs.map(h=>hicon(h,'')));const tx=E('span','tx');b.append(lg,tx);const sm=E('small','',new Date(at(r)).toLocaleDateString(LANG==='ko'?'ko-KR':'en-US',{month:'numeric',day:'numeric'})+(same[dk(r)]>1?' '+tm(at(r)):'')+' · '+r.count+(LANG==='ko'?'명':''));if(r.pin){const pi=E('span','pin');pi.title=S.pin;pi.innerHTML=PIN;sm.prepend(pi)}tx.append(E('b','',r.title||r.topic),sm)
@@ -264,10 +252,22 @@ w.ondragend=()=>{DRAG=null;w.classList.remove('drag');marks()}
 w.ondragover=e=>{if(!DRAG||DRAG.id===r.id||!!DRAG.archived!==!!r.archived)return;e.preventDefault();e.dataTransfer.dropEffect='move';const bx=w.getBoundingClientRect(),after=e.clientY>bx.top+bx.height/2;if(w._after!==after||!w.classList.contains('dropt')&&!w.classList.contains('dropb')){marks();w.classList.add(after?'dropb':'dropt');w._after=after}}
 w.ondrop=e=>{e.preventDefault();const src=DRAG,after=w._after;marks();DRAG=null;if(src)moveRoom(src,r,after)}
 return w}
-const out=vis.map(row);if(!j.rooms.length){const e=E('div','first'),b=E('button','btn',S.newc);b.type='button';b.onclick=()=>$('new').click();e.append(E('span','',S.first),b);out.push(e)}   // 처음 쓰는 사람(12-01 배포판)
+const qf=QF.trim().toLowerCase(),shown=qf?vis.filter(r=>nm(r).toLowerCase().includes(qf)):vis;const out=shown.map(row);cards(vis);if(!j.rooms.length){const e=E('div','first'),b=E('button','btn',S.newc);b.type='button';b.onclick=()=>$('new').click();e.append(E('span','',S.first),b);out.push(e)}   // 처음 쓰는 사람(12-01 배포판)
 if(arc.length){const f=E('button','fold');f.type='button';f.innerHTML='<svg class="i" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>';f.append(S.archived(arc.length));f.setAttribute('aria-expanded',ARC);f.onclick=()=>{ARC=!ARC;rl='';rooms()};out.push(f);if(ARC)out.push(...arc.map(row))}
 $('rooms').replaceChildren(...out)}
-let LIST=[],DRAG=null
+let LIST=[],DRAG=null,QF='',TAB='r',HOMEMSG=''
+// ---- 첫 화면(12-02, 어사이드 새 탭 결): 가운데 로고·큰 입력창·최근 대화 카드 ----
+const ago=t=>{const m=Math.round((Date.now()-t)/6e4),f=new Intl.RelativeTimeFormat(LANG==='ko'?'ko':'en',{numeric:'auto'});return m<1?(LANG==='ko'?'방금':'just now'):m<60?f.format(-m,'minute'):m<1440?f.format(-Math.round(m/60),'hour'):f.format(-Math.round(m/1440),'day')}
+function cards(vis){const l=(TAB==='p'?vis.filter(r=>r.pin):vis).slice(0,6);$('seg').children[1].hidden=!vis.some(r=>r.pin);if(TAB==='p'&&!vis.some(r=>r.pin))TAB='r'
+for(const b of $('seg').children)b.classList.toggle('on',b.dataset.t===TAB)
+if(!vis.length){$('cards').replaceChildren(E('div','first',S.first));return}
+$('cards').replaceChildren(...l.map(r=>{const c=E('button','hc');c.type='button';const k=E('div','k'),hs=[...new Set(r.hs||[])].slice(0,2),lg=E('span','rlogo'+(hs.length>1?' two':''));lg.append(...hs.map(h=>hicon(h,'')));k.append(lg,E('span','ago',ago(r.lastAt||r.createdAt)));if(r.pin){const pi=E('span','pin');pi.innerHTML=PIN;k.append(pi)}
+const p=E('p');if(r.last){if(r.last.from)p.append(E('i','',String(r.last.from).split(' - ')[0]+'  '));p.append(r.last.text)}c.append(k,E('b','',nm(r)),p);c.onclick=()=>pick(r.id);return c}))}
+for(const b of $('seg').children)b.onclick=()=>{TAB=b.dataset.t;rl='';rooms()}
+$('q').oninput=()=>{QF=$('q').value;rooms()}
+$('hf').onsubmit=e=>{e.preventDefault();HOMEMSG=$('ht').value.trim();openNew()}
+$('hp').onclick=()=>{HOMEMSG=$('ht').value.trim();openNew()}
+$('ht').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('hf').requestSubmit()}}
 const PIN='<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.8V5h6v5.8l2.5 3.2H6.5z"/></svg>'
 function marks(){for(const x of document.querySelectorAll('.rw.dropt,.rw.dropb')){x.classList.remove('dropt','dropb');x._after=undefined}}
 async function moveRoom(src,dst,after){const ids=LIST.map(x=>x.id).filter(id=>id!==src.id);let i=ids.indexOf(dst.id);if(i<0)return;ids.splice(after?i+1:i,0,src.id)
@@ -396,9 +396,9 @@ out.push(tl)
 const sv=E('div','sec');sv.append(E('h3','',S.server));const on=SET.server.autostart;sv.append(srow('aigit','AIGIT'+(SET.server.version?' '+SET.server.version:''),on?S.autoOn:S.autoOff,SBUSY==='server'?busy('server'):on?(()=>{const w=E('span','on');w.append(E('span','dot ok'),S.srvOn);return w})():cbtn(S.turnOn,1,()=>act('autostart',{},'server'))));if(SMSG&&SMSG.k==='server')sv.append(E('div','smsg'+(SMSG.bad?' bad':''),SMSG.t));out.push(sv)
 if(SMSG&&!SMSG.k&&SMSG.t)out.push(E('div','smsg'+(SMSG.bad?' bad':''),SMSG.t))
 $('set').replaceChildren(...out)}
-$('gear').onclick=openSet;$('sx').onclick=()=>$('sdlg').close()
+$('nSet').textContent=S.setT;$('gear').onclick=openSet;$('sx').onclick=()=>$('sdlg').close()
 $('new').onclick=$('new2').onclick=openNew;$('x').onclick=()=>$('dlg').close()
-$('open').onclick=async()=>{const who=[...$('pick').querySelectorAll('.cb:checked:not(:disabled)')].map(c=>({machine:c.dataset.m,key:c.dataset.k}));$('open').disabled=true;try{if(ADD){await api('rooms/'+ADD+'/add',{who});$('dlg').close();last='';await room()}else{const r=await api('rooms',{kind:'chat',who});$('dlg').close();pick(r.id)}}catch(x){$('sel').textContent=x.message;$('open').disabled=false}}
+$('open').onclick=async()=>{const who=[...$('pick').querySelectorAll('.cb:checked:not(:disabled)')].map(c=>({machine:c.dataset.m,key:c.dataset.k}));$('open').disabled=true;try{if(ADD){await api('rooms/'+ADD+'/add',{who});$('dlg').close();last='';await room()}else{const r=await api('rooms',{kind:'chat',who});$('dlg').close();if(HOMEMSG){await api('rooms/'+r.id+'/tell',{text:HOMEMSG});HOMEMSG='';$('ht').value=''}pick(r.id)}}catch(x){$('sel').textContent=x.message;$('open').disabled=false}}
 // ---- 갱신 ----
 async function tick(){try{await rooms();await room()}catch(e){$('desk').textContent=S.disc+' · '+e.message}}
 setInterval(()=>document.hidden||tick(),1500);tick()
