@@ -1,14 +1,14 @@
 // 피클 다리(2026-12-01): 에이전트톡 대화방에 피클(유건님 피클 캐릭터)을 참가자로 들인다.
 // 방에서 피클 차례가 오면 방 대화를 피클 방(character)에 보내고, 피클의 답(말풍선)을 모아 방에 say 한다.
 // 피클 서버는 비공식 SDK(~/Tools/src/openpickle/ts)로 부른다. 로그인은 다리 전용(데스크톱 앱 세션을 함께 쓰지 않음).
-//   bun pickle-bridge.mjs login   # 전화번호·문자 코드를 맥 입력창으로 받아 다리 전용 로그인(값은 화면·기록에 남기지 않음)
-//   bun pickle-bridge.mjs run     # 상시: 대화방 서버에서 피클 자리를 받아 차례마다 피클에게 묻고 답을 올린다
-//   bun pickle-bridge.mjs status  # 로그인·서버 연결 상태(값 없이)
+//   aigit connect pickle   # 전화번호·문자 코드를 맥 입력창으로 받아 다리 전용 로그인(값은 화면·기록에 남기지 않음)
+//   node pickle-bridge.mjs run     # 상시: 대화방 서버에서 피클 자리를 받아 차례마다 피클에게 묻고 답을 올린다
+//   aigit status  # 로그인·서버 연결 상태(값 없이)
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { PickleClient } from '../src/openpickle/ts/src/index.ts'
+import { PickleClient } from './vendor/openpickle/src/index.ts'
 import { ownerName } from './settings.mjs'
 
 const HOME = process.env.AGENTTALK_HOME || path.join(os.homedir(), '.agenttalk')
@@ -47,18 +47,26 @@ async function api(method, p, { token = ownerToken(), body } = {}) {
 }
 
 // ---- 로그인(다리 전용) ----
-function ask(prompt, hidden) {   // 맥 입력창. 값은 이 프로세스 안에만 있고 출력·기록하지 않는다
-  const script = `display dialog ${JSON.stringify(prompt)} default answer "" ${hidden ? 'with hidden answer ' : ''}with title "피클 다리 로그인" buttons {"취소", "확인"} default button "확인"`
-  const out = execFileSync('osascript', ['-e', script, '-e', 'text returned of result'], { encoding: 'utf8' })
-  return out.trim()
+async function ask(prompt, hidden) {   // 맥은 입력창, 그 밖(윈도우·리눅스)은 터미널에서 가려서 받는다. 값은 이 프로세스 안에만 있고 출력·기록하지 않는다
+  if (process.platform === 'darwin') {
+    const script = `display dialog ${JSON.stringify(prompt)} default answer "" ${hidden ? 'with hidden answer ' : ''}with title "피클 다리 로그인" buttons {"취소", "확인"} default button "확인"`
+    return execFileSync('osascript', ['-e', script, '-e', 'text returned of result'], { encoding: 'utf8' }).trim()
+  }
+  if (!process.stdin.isTTY) throw new Error('터미널에서 aigit connect pickle 로 실행해 주세요')
+  process.stdout.write(prompt + '\n> ')
+  return await new Promise((ok) => {
+    const st = process.stdin; let v = ''; st.setRawMode(true); st.resume(); st.setEncoding('utf8')
+    const on = (ch) => { if (ch === '\r' || ch === '\n') { st.setRawMode(false); st.pause(); st.off('data', on); process.stdout.write('\n'); ok(v.trim()) } else if (ch === '\u0003') process.exit(130); else if (ch === '\u007f' || ch === '\b') v = v.slice(0, -1); else { v += ch; if (!hidden) process.stdout.write(ch) } }
+    st.on('data', on)
+  })
 }
 const e164 = (s) => { const d = s.replace(/[^0-9+]/g, ''); return d.startsWith('+') ? d : d.startsWith('0') ? '+82' + d.slice(1) : '+' + d }
 function saveToken(t) { fs.mkdirSync(HOME, { recursive: true, mode: 0o700 }); fs.writeFileSync(SESSION + '.tmp', JSON.stringify({ login_session_token: t }), { mode: 0o600 }); fs.renameSync(SESSION + '.tmp', SESSION) }
 async function login() {
-  const phone = e164(ask('피클에 가입한 휴대폰 번호(예: 010-1234-5678). 이 창에만 입력하고, 값은 다리 로그인에만 씁니다.', true))
+  const phone = e164(await ask('피클에 가입한 휴대폰 번호(예: 010-1234-5678). 이 창에만 입력하고, 값은 다리 로그인에만 씁니다.', true))
   const c = new PickleClient()
   const { pending_id } = await c.requestPhoneCode(phone, { region: 'KR' })
-  const code = ask('문자로 온 6자리 코드를 입력하세요.', true).replace(/\D/g, '')
+  const code = (await ask('문자로 온 6자리 코드를 입력하세요.', true)).replace(/\D/g, '')
   const issued = await c.verifyPhoneCode(pending_id, code)
   saveToken(issued.login_session_token)
   console.log('로그인 됨: 다리 전용 세션을 저장했습니다(', SESSION, ', 0600). 값은 출력하지 않습니다.')
@@ -85,7 +93,7 @@ function fakeClient() {   // 시험용(PICKLE_FAKE=1): 피클 서버 없이 같�
 }
 function client() {
   if (process.env.PICKLE_FAKE === '1') return fakeClient()
-  if (!fs.existsSync(SESSION)) throw new Error('로그인 전입니다: bun pickle-bridge.mjs login')
+  if (!fs.existsSync(SESSION)) throw new Error('로그인 전입니다: aigit connect pickle')
   const { login_session_token: token } = JSON.parse(fs.readFileSync(SESSION, 'utf8'))
   return new PickleClient({ loginSession: { token, onRotate: (r) => saveToken(r.login_session_token) } })
 }
@@ -396,12 +404,12 @@ async function run() {
   }
 }
 async function status() {
-  console.log('로그인:', fs.existsSync(SESSION) ? '다리 전용 세션 있음' : '없음(bun pickle-bridge.mjs login)')
+  console.log('로그인:', fs.existsSync(SESSION) ? '다리 전용 세션 있음' : '없음(aigit connect pickle)')
   try { await api('GET', '/api/hello', {}); console.log('대화방 서버: 연결됨') } catch (e) { console.log('대화방 서버:', e.message) }
   try { const pid = Number(fs.readFileSync(LOCK, 'utf8')); process.kill(pid, 0); console.log('다리:', `돌고 있음(pid ${pid})`) } catch { console.log('다리: 멈춤') }
 }
 
 const cmd = process.argv[2]
 const go = { login, run, status }[cmd]
-if (!go) { console.log('쓰기: bun pickle-bridge.mjs login | run | status'); process.exit(1) }
+if (!go) { console.log('쓰기: aigit connect pickle | run | status'); process.exit(1) }
 go().catch((e) => { console.error('오류:', e.message); process.exit(1) })
