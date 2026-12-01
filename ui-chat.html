@@ -96,54 +96,73 @@ input.txt{width:100%;height:32px;border:1px solid var(--input);border-radius:cal
 .sl{padding:12px 18px 4px;font-size:12px;color:var(--mutfg)}
 .empty{display:flex;height:100%;overflow:auto;padding:24px 0}
 .home{width:min(820px,100%);padding:0 24px;display:flex;flex-direction:column;align-items:center;margin:auto}
-.hm .logo{display:block;height:30px;width:auto;color:var(--fg);fill:currentColor}
+.hdate{display:none}.hm .logo{display:block;height:30px;width:auto;color:var(--fg);fill:currentColor}
 .hbox{width:100%;display:flex;align-items:flex-end;gap:6px;margin-top:36px;padding:9px 9px 9px 20px;border:1px solid var(--line);border-radius:26px;background:var(--card)}.hbox:focus-within{border-color:var(--ring)}
 .hbox textarea{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--fg);font:inherit;font-size:15px;resize:none;field-sizing:content;max-height:180px;min-height:24px;line-height:24px;padding:5px 0}.hbox textarea::placeholder{color:var(--mutfg)}
 .hpick{height:34px;padding:0 12px;border-radius:17px;display:flex;align-items:center;gap:6px;color:var(--mutfg);font-size:13px;flex:none}.hpick:hover{background:var(--acc);color:var(--fg)}.hbox .send{width:34px;height:34px}
-/* ── 에이지트 테마(12-02 유건 「로고와 어울리는 디자인으로 테마 전체를」): 개념 = 에이전트들의 아지트, 작전 상황판.
-   로고(굵은 그로테스크 A/GIT)를 따라 제목·이름은 Helvetica Neue 굵게, 보조 정보는 고정폭, 색은 종이와 먹 둘, 모서리는 거의 직각.
-   선택은 먹 칸 뒤집기, 구역 표시는 로고의 「/」. 브라우저로 열 때만(html.ag), 오르카 패널은 오르카 테마 그대로 ── */
-html.ag{--bg:#f3f2ee;--side:#f3f2ee;--fg:#0e0e0d;--mutfg:#6d6b66;--line:#0e0e0d1a;--input:#0e0e0d33;--ring:#0e0e0d;--mut:#e7e5df;--acc:#e7e5df;--accfg:#0e0e0d;--sec:#e7e5df;--card:#faf9f6;--pop:#faf9f6;--popfg:#0e0e0d;--pri:#0e0e0d;--prifg:#f3f2ee;--r:5px;
+/* ── 에이지트 테마 2판(12-02 유건 핀터레스트 6장 「이렇게 만들어」): 스위스·에디토리얼 격자.
+   종이 바탕·먹 글자·둥근 모서리와 그림자 없음 / 화면을 가는 선으로 칸 나누기 / 목록은 큰 글자 줄+작은 번호(01)+선 /
+   개수는 위첨자 (3) / 포인트색은 빨강 하나(선택·안 읽음에만) / 단추는 검정 직사각형+화살표. 브라우저로 열 때만(html.ag) ── */
+html.ag{--bg:#e7e5e0;--side:#e7e5e0;--fg:#111110;--mutfg:#6b6964;--line:#11111024;--input:#11111040;--ring:#111110;--mut:#dcdad4;--acc:#dedcd6;--accfg:#111110;--sec:#dcdad4;--card:#e7e5e0;--pop:#efede9;--popfg:#111110;--pri:#111110;--prifg:#efede9;--hot:#e23b1f;--r:0px;
  --disp:"Helvetica Neue",Helvetica,"Apple SD Gothic Neo",Pretendard,sans-serif;--mono:ui-monospace,"SF Mono",Menlo,monospace}
-@media(prefers-color-scheme:dark){html.ag:not(.light){--bg:#0e0e0d;--side:#0e0e0d;--fg:#eeece6;--mutfg:#8b8983;--line:#eeece61a;--input:#eeece638;--ring:#eeece6;--mut:#1b1b19;--acc:#1b1b19;--accfg:#eeece6;--sec:#1b1b19;--card:#151514;--pop:#181816;--popfg:#eeece6;--pri:#eeece6;--prifg:#0e0e0d}}
-html.ag :focus-visible{outline:2px solid var(--input);outline-offset:1px}html.ag body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Apple SD Gothic Neo",Pretendard,sans-serif}
-html.ag .app{grid-template-columns:284px minmax(0,1fr)}
-/* 왼쪽 */
-html.ag .side{background:var(--side);border-right:1px solid var(--line)}html.ag .sideh{padding:22px 20px 18px;min-height:0}html.ag #lt .logo{height:17px}
-html.ag .newb{margin:0 12px 10px;height:40px;padding:0 14px;border-radius:var(--r);background:var(--pri);color:var(--prifg);font:600 14px/1 var(--disp);gap:10px}html.ag .newb svg.i{color:currentColor;stroke-width:2}html.ag .newb:hover{opacity:.86;background:var(--pri)}
-html.ag .srch{margin:0 12px 4px;height:36px;border-radius:var(--r);background:transparent;border:1px solid var(--line);padding:0 12px}html.ag .srch:focus-within{border-color:var(--input)}
-html.ag .sl{padding:18px 20px 8px;font-size:12px;font-weight:500;color:var(--mutfg)}html.ag .sl::before{content:"/ "}
-html.ag #rooms{padding:0 12px 8px}
-html.ag .room{padding:8px 36px 8px 8px;border-radius:var(--r);gap:12px}html.ag .room:hover{background:var(--acc)}
-html.ag .room.on{background:var(--pri);color:var(--prifg)}html.ag .room.on small{color:inherit;opacity:.62}html.ag .rw:has(.room.on) .more{color:var(--prifg)}html.ag .rw:has(.room.on) .more:hover{background:transparent;opacity:.7}
-html.ag .room b{font:600 14px/1.35 var(--disp);letter-spacing:-.01em}html.ag .room small{font-size:12px;font-variant-numeric:tabular-nums;margin-top:1px}
-html.ag .rw .badge{border-radius:3px;font-family:var(--mono);font-weight:600}html.ag .more{border-radius:4px}
-html.ag .fold{padding:14px 8px 4px;font-size:12px}
-html.ag .sidef{padding:8px 10px 10px 20px;border-top:1px solid var(--line);font-size:12px;color:var(--mutfg);min-height:52px}
-html.ag .ib{width:32px;height:32px;border-radius:var(--r)}html.ag .ib svg.i{width:17px;height:17px}
-/* 첫 화면: 로고가 주인공, 아래에 입력 한 줄 */
-html.ag .home{width:min(760px,100%)}html.ag .hm .logo{height:76px;color:var(--fg)}
-html.ag .hbox{margin-top:44px;border-radius:var(--r);border:1px solid var(--input);background:var(--card);padding:10px 10px 10px 20px;align-items:center}html.ag .hbox:focus-within{border-color:var(--ring)}
-html.ag .hpick{height:36px;border-radius:4px;font-size:13px}html.ag .hbox .send{width:40px;height:40px}
-/* 대화방 */
-html.ag header{min-height:64px;padding:12px 16px 12px 32px;border-bottom:1px solid var(--line)}html.ag header h1{font:800 19px/1.2 var(--disp);letter-spacing:-.025em}
-html.ag .who{height:32px;padding:0 12px 0 8px;border-radius:var(--r);border:1px solid var(--line);font-size:12px;font-variant-numeric:tabular-nums}
-html.ag .log{padding:16px 32px 8px}html.ag .msg{grid-template-columns:24px minmax(0,1fr);gap:12px;margin:22px 0}html.ag .msg .hi{width:24px;height:24px}
-html.ag .msg .h{gap:8px}html.ag .msg .h b{font:700 14px/1 var(--disp);letter-spacing:-.01em}html.ag .msg .h time{font-size:12px;font-variant-numeric:tabular-nums}
-html.ag .me .bb{background:var(--pri);color:var(--prifg);border-radius:var(--r);padding:10px 14px}html.ag .me .bb a{color:inherit}
-html.ag .note{font-size:12px}html.ag .typing{font-size:13px}
-html.ag form.say{padding:8px 32px 24px}html.ag form.say>.box,html.ag form.say>.att{max-width:760px;margin-left:auto;margin-right:auto}html.ag .mn{left:max(32px,calc(50% - 380px))}
-html.ag .box{border-radius:var(--r);border:1px solid var(--input);background:var(--card);padding:8px 8px 8px 12px;min-height:54px;align-items:center}html.ag .box:focus-within{border-color:var(--ring)}html.ag .box textarea{font-size:14px;line-height:22px}
-html.ag .send{width:36px;height:36px;border-radius:4px}html.ag .send svg.i{stroke-width:2.2}
-html.ag .md code{font-family:var(--mono);border-radius:3px}
-/* 단추·창·메뉴 */
-html.ag .btn{height:34px;padding:0 14px;border-radius:var(--r);font-weight:600;background:transparent}html.ag .btn.pri{background:var(--pri);border-color:transparent}
-html.ag dialog{border-radius:10px;width:min(480px,calc(100vw - 24px))}html.ag .dh{padding:20px 16px 10px 22px}html.ag .dh b{font:800 19px/1.2 var(--disp);letter-spacing:-.025em}html.ag .df{padding:12px 16px 16px 22px}
-html.ag .pc>h2{font-size:12px;font-weight:500;color:var(--mutfg);padding:10px 8px 6px}html.ag .pc>h2::before{content:"/ "}
-html.ag .set h3{font-size:12px;font-weight:500;padding:8px}html.ag .set h3::before{content:"/ "}
-html.ag .row{border-radius:4px;min-height:36px}html.ag .pop,html.ag .mn{border-radius:8px;padding:4px}html.ag .pop button.row,html.ag .mn .mi{border-radius:4px}
-html.ag .cb{border-radius:3px}html.ag input.txt{height:34px;border-radius:var(--r)}html.ag .pcard,html.ag .card{border-radius:10px}
-@media(max-width:680px){html.ag .app{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-color-scheme:dark){html.ag:not(.light){--bg:#121211;--side:#121211;--fg:#e9e7e2;--mutfg:#8a8883;--line:#e9e7e21f;--input:#e9e7e23d;--ring:#e9e7e2;--mut:#1d1d1b;--acc:#1b1b1a;--accfg:#e9e7e2;--sec:#1d1d1b;--card:#121211;--pop:#191918;--popfg:#e9e7e2;--pri:#e9e7e2;--prifg:#121211;--hot:#ff5a3c}}
+html.ag :focus-visible{outline:1px solid var(--fg);outline-offset:-1px}
+html.ag body{font:14px/1.5 var(--disp);letter-spacing:-.005em}
+html.ag .app{grid-template-columns:320px minmax(0,1fr)}
+/* 작은 머리글(대문자 결): 칸 이름·개수 */
+html.ag .sl,html.ag .pc>h2,html.ag .set h3,html.ag .fold{font:500 11px/1 var(--disp);letter-spacing:.08em;text-transform:uppercase;color:var(--mutfg)}
+/* 왼쪽: 로고 칸 → 새 대화 → 검색 줄 → 번호 붙은 큰 글자 목록 */
+html.ag .side{background:var(--side);border-right:1px solid var(--line)}
+html.ag .sideh{padding:22px 20px 20px;border-bottom:1px solid var(--line);min-height:0}html.ag #lt .logo{height:20px}
+html.ag .newb{margin:0;height:52px;padding:0 20px;border-radius:0;background:var(--pri);color:var(--prifg);font:500 15px/1 var(--disp);gap:10px;justify-content:space-between;flex-direction:row-reverse}html.ag .newb svg.i{color:currentColor;stroke-width:1.6;width:18px;height:18px}html.ag .newb:hover{background:var(--pri);opacity:.9}
+html.ag .srch{margin:0;height:48px;border:0;border-radius:0;border-bottom:1px solid var(--line);background:transparent;padding:0 20px;gap:10px}
+html.ag .sl{padding:18px 20px 10px}
+html.ag #rooms{padding:0;counter-reset:rr}
+html.ag .rw{counter-increment:rr;border-bottom:1px solid var(--line)}html.ag #rooms>.rw:first-child{border-top:1px solid var(--line)}
+html.ag .room{padding:14px 52px 14px 20px;border-radius:0;gap:12px;align-items:flex-start}html.ag .room:hover{background:var(--acc)}
+html.ag .room::before{content:counter(rr,decimal-leading-zero);font:500 10px/1 var(--mono);color:var(--mutfg);min-width:14px;padding-top:4px}
+html.ag .room .rlogo{width:26px;height:26px;margin-top:-1px}html.ag .room .rlogo .hi{width:24px;height:24px}html.ag .room .rlogo.two .hi{width:18px;height:18px}
+html.ag .room b{font:500 18px/1.15 var(--disp);letter-spacing:-.02em}html.ag .room small{font-size:12px;font-variant-numeric:tabular-nums;margin-top:5px}
+html.ag .room.on{background:transparent}html.ag .room.on b,html.ag .room.on::before{color:var(--hot)}
+html.ag .rw .badge{background:none;color:var(--hot);font:500 12px/1 var(--disp);min-width:0;height:auto;padding:0;top:17px;translate:none;right:44px}html.ag .rw .badge::before{content:"("}html.ag .rw .badge::after{content:")"}
+html.ag .more{border-radius:0;right:12px}
+html.ag .fold{padding:16px 20px 10px}
+html.ag .sidef{padding:0 8px 0 20px;border-top:1px solid var(--line);font-size:11px;letter-spacing:.04em;color:var(--mutfg);min-height:48px}
+html.ag .ib{width:32px;height:32px;border-radius:0}html.ag .ib svg.i{width:17px;height:17px;stroke-width:1.6}
+/* 첫 화면: 큰 로고 머리판 + 날짜, 아래에 큰 글자 입력 줄 */
+html.ag .empty{padding:0;overflow:hidden}html.ag .home{position:relative;width:100%;max-width:none;height:100%;margin:0;padding:0;display:flex;flex-direction:column;align-items:stretch;justify-content:space-between}
+html.ag .hm{display:block;padding:28px 32px 32px;border-bottom:1px solid var(--line)}html.ag .hm .logo{height:clamp(84px,11vw,168px);color:var(--fg)}
+html.ag .hdate{display:block;position:absolute;top:30px;right:32px;font:500 11px/1 var(--mono);letter-spacing:.06em;color:var(--mutfg)}
+html.ag .hbox{margin:0;border:0;border-radius:0;border-top:1px solid var(--line);background:transparent;padding:28px 32px 32px;gap:16px;align-items:flex-end}
+html.ag .hbox textarea{font:400 clamp(22px,2.4vw,30px)/1.25 var(--disp);letter-spacing:-.02em;min-height:38px;max-height:200px;padding:0 0 10px;border-bottom:1px solid var(--fg)}
+html.ag .hpick{height:40px;padding:0 14px;border:1px solid var(--fg);border-radius:0;color:var(--fg);font:500 13px/1 var(--disp)}html.ag .hpick:hover{background:var(--fg);color:var(--bg)}html.ag .hpick svg.i{display:none}html.ag .hpick::after{content:"↗";margin-left:2px}
+html.ag .hbox .send{width:40px;height:40px}
+/* 대화방: 제목 칸, 글은 [아이콘 | 이름·시각 | 본문] 세 칸 + 줄마다 선 */
+html.ag header{min-height:76px;padding:16px 16px 16px 32px;border-bottom:1px solid var(--line)}html.ag header h1{font:500 28px/1.1 var(--disp);letter-spacing:-.03em}
+html.ag .who{height:36px;padding:0 14px 0 8px;border-radius:0;border:1px solid var(--fg);font-size:13px;font-variant-numeric:tabular-nums}html.ag .who:hover{background:var(--acc)}
+html.ag .log{padding:0 32px 8px}html.ag .wrap{max-width:none}
+html.ag .msg{grid-template-columns:24px 132px minmax(0,1fr);gap:0 14px;margin:0;padding:18px 0;border-bottom:1px solid var(--line)}html.ag .msg>div:last-child{display:contents}
+html.ag .msg .hi{width:24px;height:24px}html.ag .msg .h{flex-direction:column;align-items:flex-start;gap:5px;min-height:0}html.ag .msg .h b{font:500 14px/1.2 var(--disp)}html.ag .msg .h time{font:500 10.5px/1 var(--mono);letter-spacing:.02em}
+html.ag .msg .md,html.ag .msg>div>p,html.ag .msg .card,html.ag .msg .pcard{grid-column:3;margin-top:0;font-size:15px;line-height:1.6}
+html.ag .me{margin:0;padding:18px 0;border-bottom:1px solid var(--line)}html.ag .me .bb{background:var(--pri);color:var(--prifg);border-radius:0;padding:12px 16px;font-size:15px}html.ag .me .bb a{color:inherit}
+html.ag .note{margin:0;padding:12px 0;border-bottom:1px solid var(--line);font:500 11px/1.4 var(--mono);letter-spacing:.02em}
+html.ag .typing{margin:0;padding:16px 0}
+html.ag form.say{padding:0 32px}html.ag form.say>.box,html.ag form.say>.att{max-width:none;margin:0}html.ag .mn{left:32px}
+html.ag .box{border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;padding:16px 0 18px 0;min-height:72px;align-items:center;gap:8px}html.ag .box textarea{font-size:16px;line-height:24px}
+html.ag .send{width:40px;height:40px;border-radius:0}html.ag .send svg.i{stroke-width:2}
+html.ag .md code{font-family:var(--mono);border-radius:0}
+/* 단추·창·메뉴: 직각, 검정 직사각형 */
+html.ag .btn{height:34px;padding:0 14px;border-radius:0;border:1px solid var(--fg);background:transparent;font-weight:500}html.ag .btn:hover{background:var(--acc)}html.ag .btn.pri{background:var(--pri);color:var(--prifg);border-color:var(--pri)}
+html.ag dialog{border-radius:0;border:1px solid var(--fg);width:min(520px,calc(100vw - 24px));box-shadow:none}html.ag dialog::backdrop{background:#0000004d}
+html.ag .dh{padding:20px 12px 18px 24px;border-bottom:1px solid var(--line)}html.ag .dh b{font:500 26px/1.1 var(--disp);letter-spacing:-.03em}
+html.ag .pick{padding:0 0 8px}html.ag .pc{margin:0}html.ag .pc>h2{padding:18px 24px 10px}html.ag .mux{padding:12px 24px 6px;font-size:11px}
+html.ag .row{border-radius:0;min-height:44px;padding:8px 24px;border-bottom:1px solid var(--line)}html.ag .row:hover{background:var(--acc)}
+html.ag .set .sec{margin:0}html.ag .set h3{padding:18px 24px 10px}html.ag .set .srow{padding:10px 24px;border-radius:0}html.ag .set .srow+.srow{border-top:1px solid var(--line)}html.ag .set .srow b{font-size:15px}
+html.ag .df{padding:14px 16px 16px 24px;border-top:1px solid var(--line)}
+html.ag .pop,html.ag .mn{border-radius:0;padding:0;border:1px solid var(--fg);box-shadow:none}html.ag .pop button.row,html.ag .mn .mi{border-radius:0}html.ag .pop .row:last-child,html.ag .mn .mi:last-child{border-bottom:0}
+html.ag .cb{border-radius:0;border-color:var(--fg)}html.ag input.txt{height:36px;border-radius:0;border:0;border-bottom:1px solid var(--fg);background:transparent;padding:0 2px}
+html.ag .pcard,html.ag .card{border-radius:0;border-color:var(--fg)}html.ag img.pic,html.ag .pcard .thumb img{border-radius:0}
+@media(max-width:680px){html.ag .app{grid-template-columns:minmax(0,1fr)}html.ag .msg{grid-template-columns:24px minmax(0,1fr)}html.ag .msg .md,html.ag .msg>div>p,html.ag .msg .card,html.ag .msg .pcard{grid-column:2}}
 </style>
 </head>
 <body>
@@ -162,7 +181,7 @@ html.ag .cb{border-radius:3px}html.ag input.txt{height:34px;border-radius:var(--
       <div class="t"><h1 id="title"></h1></div>
       <button class="who" id="who" type="button"><span class="stack" id="stack"></span><span id="cnt"></span></button>
     </header>
-    <div class="log" id="log"><div class="empty" id="empty"><div class="home"><span class="hm" id="hm"></span><form class="hbox" id="hf"><textarea id="ht" rows="1"></textarea><button class="hpick" id="hp" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span id="hpl"></span></button><button class="send" id="hgo" type="submit"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form><button id="new2" type="button" hidden></button></div></div></div>
+    <div class="log" id="log"><div class="empty" id="empty"><div class="home"><span class="hm" id="hm"></span><span class="hdate" id="hd"></span><form class="hbox" id="hf"><textarea id="ht" rows="1"></textarea><button class="hpick" id="hp" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span id="hpl"></span></button><button class="send" id="hgo" type="submit"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form><button id="new2" type="button" hidden></button></div></div></div>
     <form class="say" id="say" hidden><div class="mn" id="mn" hidden role="listbox"></div><div class="att" id="att" hidden></div><div class="box"><button class="ib attb" id="attb" type="button"><svg class="i" viewBox="0 0 24 24"><path d="m21.4 11.6-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg></button><input type="file" id="file" multiple hidden><textarea id="text" rows="1"></textarea><button class="send" id="go" type="submit"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></div></form>
   </main>
 </div>
@@ -250,7 +269,7 @@ const tm=t=>new Date(t).toLocaleTimeString(LANG==='ko'?'ko-KR':'en-US',{hour:'nu
 // ---- 상태 ----
 const EMPTY=$('empty')   // 방을 열면 DOM에서 빠지므로 처음에 붙잡아 둔다(12-01: 목록으로 돌아올 때 「null」이 찍힘)
 let cur=null,last='',rl='',D=false,R=null
-$('lt').textContent=S.rooms;$('q').placeholder=S.search;$('nNew').textContent=S.newc;$('sl').textContent=S.rooms;$('ht').placeholder=S.homePh;$('hpl').textContent=S.pickA;
+$('lt').textContent=S.rooms;$('q').placeholder=S.search;$('nNew').textContent=S.newc;$('sl').textContent=S.rooms;$('ht').placeholder=S.homePh;{const d=new Date();$('hd').textContent=`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`};$('hpl').textContent=S.pickA;
 // 패널 머리 로고: assets/aigit.svg가 있으면 글자 대신 넣는다.
 // 그림 안의 색은 모두 currentColor로 바꿔 패널 글자색(테마)을 따른다. 파일이 없으면 「대화」 글자 그대로
 fetch(ASSET+'aigit.svg?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>{if(!t)return;const d=new DOMParser().parseFromString(t,'image/svg+xml').documentElement;if(!d||d.tagName.toLowerCase()!=='svg')return
