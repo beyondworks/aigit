@@ -112,7 +112,12 @@ async function seat(s) {
     const fresh = s.sid === 'new', key = fresh ? 'room:' + s.room : s.sid
     const job = ask(key, async () => {
       const sid = fresh ? roomMap()[s.room] || null : s.sid
-      const r = await mcp.exec(natural(x), sid)
+      let r = await mcp.exec(natural(x), sid)
+      if (sid && /^\(no answer\)$|session not found/i.test(clean(r.text))) {   // 그 Aside 대화를 이어 갈 수 없음(명령줄로 만든 대화는 저장되지 않아 정리됨. 목록에는 남아 있어도 resume이 「Session not found」, 12-01 실측)
+        log('어사이드 대화 없음', s.room, sid)
+        if (fresh) { r = await mcp.exec(natural(x), null); if (r.sid) r.note = '(앞의 Aside 대화가 Aside에서 정리되어 새 대화로 이어 갑니다)' }
+        else r = { text: '(이 Aside 대화를 Aside에서 찾지 못했습니다. 지워졌거나 보관된 것 같습니다)', sid: null, isError: false }
+      }
       if (fresh && r.sid && r.sid !== sid) { saveRoom(s.room, r.sid); log('새 어사이드 대화 짝지음', s.room, r.sid) }
       return r
     })
@@ -123,6 +128,7 @@ async function seat(s) {
         job.then(async (r) => { const out = clean(r.text); if (out) await api('POST', `${base}/aside`, { token: tok, body: { text: out.length > MAX_OUT ? out.slice(0, MAX_OUT) + '…' : out } }); log('늦은 답 올림', s.room, `${out.length}자`) }, (e) => api('POST', `${base}/aside`, { token: tok, body: { text: `(어사이드에 묻지 못했습니다: ${e.message})` } }).catch(() => {})).catch((e) => log('늦은 답 올리기 실패', e.message))
         log('차례 처리', s.room, '일하는 중으로 넘김'); continue
       }
+      if (t?.r?.note) t.r.text = `${t.r.note}\n\n${t.r.text}`
       const out = t.e ? `(어사이드에 묻지 못했습니다: ${t.e.message})` : t.r.isError ? (/\b429\b|rate_limit/.test(t.r.text) ? '(어사이드 쪽 모델이 사용 한도에 걸려 답하지 못했습니다. 잠시 뒤 다시 보내 주세요)' : '(어사이드 오류) ' + clean(t.r.text).slice(0, 300)) : clean(t.r.text)
       if (!out.trim()) await api('POST', `${base}/pass`, { token: tok, body: { req: crypto.randomUUID() } })
       else await api('POST', `${base}/say`, { token: tok, body: { text: out.length > MAX_OUT ? out.slice(0, MAX_OUT) + '…' : out, req: crypto.randomUUID() } })
