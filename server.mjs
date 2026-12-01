@@ -18,13 +18,13 @@ const TF = path.join(HOME, 'owner.token')
 const readTok = () => { try { return fs.readFileSync(TF, 'utf8').trim() } catch { return '' } }
 const OWNER = /^[0-9a-f]{48}$/.test(readTok()) ? readTok() : R.rid(24)
 // 플러그인 열쇠(12-01 맥가이버 검수 높음 3): MCP·aigit 플러그인은 주인 열쇠 대신 이 열쇠를 쓴다. 부를 사람 목록, 플러그인 방 열기,
-// 플러그인이 연 방·유건님이 플러그인에 연 방의 읽기와 플러그인 참가자 더하기만 된다
+// 플러그인이 연 방·방 주인이 플러그인에 연 방의 읽기와 플러그인 참가자 더하기만 된다
 const PF = path.join(HOME, 'plugin.token')
 const PLUG = (() => { try { const t = fs.readFileSync(PF, 'utf8').trim(); if (/^[0-9a-f]{48}$/.test(t)) return t } catch {} const t = R.rid(24); fs.mkdirSync(HOME, { recursive: true, mode: 0o700 }); fs.writeFileSync(PF + '.tmp', t, { mode: 0o600 }); fs.renameSync(PF + '.tmp', PF); return t })()
-const plugOK = (r) => R.isChat(r) && (r.plugins === true || (r.via === 'plugin' && r.plugins !== false))   // 플러그인이 연 방도 유건님이 닫으면 닫힘(재검수 낮음 1)
+const plugOK = (r) => R.isChat(r) && (r.plugins === true || (r.via === 'plugin' && r.plugins !== false))   // 플러그인이 연 방도 방 주인이 닫으면 닫힘(재검수 낮음 1)
 const plugView = (r) => { const v = view(r); v.messages = v.messages.map((m) => (m.kind === 'card' ? { ...m, card: { ...m.card, live: undefined, password: undefined } } : m)); return v }
 const sh = (n) => String(n || '').split(' - ')[0].trim()
-const RESERVED = /^(주최자|방\s*주인|유건|안내|owner|host|system|시스템|나$)/i, ownerLike = (n) => RESERVED.test(n) || (!!settings().owner && String(n).trim().startsWith(settings().owner.replace(/님$/, '')))
+const RESERVED = /^(주최자|방\s*주인|안내|owner|host|system|시스템|나$)/i, ownerLike = (n) => RESERVED.test(n) || (!!settings().owner && String(n).trim().startsWith(settings().owner.replace(/님$/, '')))
 function toolName(raw, others) {   // 플러그인 참가자 이름: 주인·안내 같은 이름, 방 안 다른 참가자(크루·피클·뮤즈)와 같은 이름은 받지 않는다(높음 1)
   const name = String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 60); if (!name) throw bad('플러그인 참가자 이름이 없습니다')
   if (ownerLike(name) || ownerLike(sh(name))) throw bad('쓸 수 없는 이름입니다')
@@ -66,7 +66,7 @@ async function orcaSessions() {
   orcaCache = { at: Date.now(), list }
   return list
 }
-// 목록 속도(12-01 유건 「목록 불러오는 시간이 오래 걸리네… 바로 불러오게」): Claude 세션 읽기(이 맥 약 3초, 맥 one SSH 약 6초)는 뒤에서 미리 모아 두고
+// 목록 속도: Claude 세션 읽기(이 맥 약 3초, 맥 one SSH 약 6초)는 뒤에서 미리 모아 두고
 // 목록 요청에는 모아 둔 것을 바로 준다. 오르카 목록(0.2초)만 요청마다 새로 받는다. 화면이 2분 동안 목록을 안 부르면 미리 모으기를 쉰다.
 let peerCache = { at: 0, list: null, busy: null }, peerAsked = 0
 function refreshPeers() {
@@ -149,9 +149,9 @@ function pushOrca(r) {
 const selfCodes = (list, r) => list.filter((p) => p.machine === 'tool' && p.state !== 'left').map((p) => ({ pid: p.id, name: p.name, code: `${PORT}.${r.id}.${p.token}` }))
 const FILETYPE = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', pdf: 'application/pdf', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8', csv: 'text/csv; charset=utf-8', json: 'application/json', zip: 'application/zip', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', hwp: 'application/x-hwp', mp4: 'video/mp4', mov: 'video/quicktime', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav' }
 const UPS = new Map(); setInterval(() => { for (const [k, u] of UPS) if (Date.now() - u.at > 10 * 60e3) UPS.delete(k) }, 60e3).unref()
-// 안 읽은 글 수(12-01 유건 「메시지 오면 목록에서 알림 갯수 뱃지도 보이게」): 유건님이 마지막으로 그 방을 연 뒤 다른 참가자가 올린 글·카드. 안내·내 글은 세지 않는다
+// 안 읽은 글 수: 방 주인이 마지막으로 그 방을 연 뒤 다른 참가자가 올린 글·카드. 안내·내 글은 세지 않는다
 const unreadOf = (r) => { if (r.readN == null) { r.readN = r.messages.length; return 0 } return r.messages.slice(r.readN).filter((m) => m.kind !== 'note' && m.kind !== 'owner').length }
-// 피클 단추(12-01 유건 「버튼을 누르면 바뀌는 액션도 동일하게」): 글 속 [이름](prompt:보낼 말) 목록(괄호 짝을 셈). 누른 단추는 그 글에 chosen으로 남는다
+// 피클 단추: 글 속 [이름](prompt:보낼 말) 목록(괄호 짝을 셈). 누른 단추는 그 글에 chosen으로 남는다
 function promptsOf(text) { const out = []; for (const line of String(text || '').split('\n')) { const t = line.trim(); if (!t.startsWith('[') || !/\]\((prompt|act):/.test(t)) continue; let i = 0; const one = []; let ok = true; while (i < t.length) { if (t[i] === ' ') { i++; continue } if (t[i] !== '[') { ok = false; break } const m = /\]\((prompt|act):/.exec(t.slice(i)); if (!m) { ok = false; break } const e = i + m.index, st = e + m[0].length; let k = st, d = 1; for (; k < t.length && d; k++) { if (t[k] === '(') d++; else if (t[k] === ')') d-- } if (d) { ok = false; break } one.push(t.slice(st, k - 1)); i = k } if (ok) out.push(...one) } return out }   // 피클 prompt: · 뮤즈 act:(뮤즈 화면 단추)
 // 프로그램(피클·뮤즈) 글의 원래 메시지 id와 그 안 단추 수(단추를 누를 때 피클 앱과 같은 context를 만들려고)
 const keepSrc = (r, src) => { if (!Array.isArray(src)) return; const m = r.messages[r.messages.length - 1]; m.src = src.slice(0, 10).filter((x) => x && typeof x.id === 'string' && x.id.length < 200).map((x) => ({ id: x.id, n: Math.max(0, Math.min(20, Number(x.n) || 0)) })) }
@@ -165,12 +165,12 @@ const pickleMachine = () => ({ id: PICKLE, label: '피클', error: null, session
 // 메타 뮤즈(12-01): 피클과 같은 프로그램 참가자. 뮤즈 다리(muse-bridge.mjs)가 Aside 브라우저의 muse.ai 화면으로 대화한다
 const MUSE = 'muse'; let museSeen = 0
 const museMachine = () => ({ id: MUSE, label: '뮤즈', error: null, sessions: !museSeen && !profiles().muse ? [] : [{ name: '뮤즈 - ' + (profiles().muse?.name || '뮤즈'), status: Date.now() - museSeen < 35000 ? 'idle' : 'resting', program: true }] })
-// 어사이드(12-01 유건 「오케이 어사이드까지 붙여줘.」): Aside 브라우저의 대화(세션)마다 참가자 하나. 어사이드 다리(aside-bridge.mjs)가 세션 목록을 올리고 aside mcp의 exec로 이어서 말한다
+// 어사이드: Aside 브라우저의 대화(세션)마다 참가자 하나. 어사이드 다리(aside-bridge.mjs)가 세션 목록을 올리고 aside mcp의 exec로 이어서 말한다
 const ASIDE = 'aside'; let asideSeen = 0, asideList = []
 let pickleLogin = null   // 설정 패널의 피클 로그인 진행(문자 받기 → 코드 확인). 값은 메모리에만
 const asideMachine = () => ({ id: ASIDE, label: '어사이드', error: null, sessions: Date.now() - asideSeen < 60000 ? [{ id: 'new', title: '새 대화' }, ...asideList].map((x) => ({ name: 'Aside - ' + x.title, sessionId: x.id, status: x.status === 'running' ? 'working' : 'idle', program: true })) : [] })
 const PROGRAMS = new Set([PICKLE, MUSE, ASIDE])
-// 피클·뮤즈의 이름과 아바타(12-01 유건 「해당 앱에서 현재 설정한 아바타와 이름으로 자동 적용」): 다리가 앱에서 읽어 올려 주고, 화면이 그걸 쓴다
+// 피클·뮤즈의 이름과 아바타: 다리가 앱에서 읽어 올려 주고, 화면이 그걸 쓴다
 const PROF = path.join(HOME, 'profiles.json')
 const profiles = () => { try { return JSON.parse(fs.readFileSync(PROF, 'utf8')) } catch { return {} } }
 // 피클 카드(요청 카드: 선택·승인·인증번호·로그인·원격 브라우저). 다리가 올리고, 답은 방 주인(화면)만 한다.
@@ -223,7 +223,7 @@ http.createServer(async (q, s) => {
       pr[seg[1]] = { name, avatar, at: Date.now() }; fs.writeFileSync(PROF + '.tmp', JSON.stringify(pr), { mode: 0o600 }); fs.renameSync(PROF + '.tmp', PROF)
       return send({ ok: true, avatar })
     }
-    if (seg[1] === 'setup' && isOwner) { // 설정 패널(12-01 유건 「패널에서 클릭 몇 번으로 설정과 연결」): 방 주인 화면만. 터미널 aigit setup·connect와 같은 함수
+    if (seg[1] === 'setup' && isOwner) { // 설정 패널: 방 주인 화면만. 터미널 aigit setup·connect와 같은 함수
       const S = await import('./setup.mjs'), name = String(body.name || '')
       try {
         if (q.method === 'GET' && !seg[2]) return send(await S.statusData())
@@ -292,7 +292,7 @@ http.createServer(async (q, s) => {
     if (seg.length === 2) {
       if (!isOwner && !isPlugin) throw bad('권한 없음', 403)
       if (isPlugin && q.method !== 'GET' && body.kind !== 'chat') throw bad('권한 없음', 403)
-      // 목록 순서(12-01 유건 「마우스로 대화방 위치 변경, 고정 기능」·「날짜와 시간은 마지막으로 메시지 주고 받은 시간」): 고정한 방 먼저, 그 안에서 손으로 옮긴 순서,
+      // 목록 순서: 고정한 방 먼저, 그 안에서 손으로 옮긴 순서,
       // 손으로 옮기지 않은 방(새 방 등)은 그 무리 맨 위에 마지막 메시지 시각 순
       const ord = readOrder(), idx = (r) => ord.indexOf(r.id), lastAt = (r) => r.messages.filter((m) => m.kind !== 'note').at(-1)?.at || r.createdAt
       const cmp = (a, b) => (!!b.pin - !!a.pin) || ((idx(a) < 0) !== (idx(b) < 0) ? (idx(a) < 0 ? -1 : 1) : idx(a) >= 0 ? idx(a) - idx(b) : lastAt(b) - lastAt(a))
@@ -343,8 +343,8 @@ http.createServer(async (q, s) => {
     const p = r.people.find((x) => same(tok, x.token)); if (!isOwner && !p && !(isPlugin && plugOK(r))) throw bad('권한 없음', 403)
     const act = seg[3]
     if (isPlugin && !p) { if (q.method === 'GET' && !act) return send(plugView(r)); if (!(q.method === 'POST' && act === 'add')) throw bad('권한 없음', 403) }   // 플러그인 열쇠: 읽기와 플러그인 참가자 더하기만
-    if (q.method === 'POST' && isOwner && act === 'plugins') { r.plugins = !!body.on; save(r); return send({ ok: true }) }   // 유건님이 이 방을 플러그인에 열거나 닫음
-    if (q.method === 'GET' && !act && isOwner) { if (r.readN !== r.messages.length) { r.readN = r.messages.length; save(r) } return send(view(r)) }   // 유건님이 방을 열어 보고 있으면 다 읽음(목록 알림 숫자, 12-01)
+    if (q.method === 'POST' && isOwner && act === 'plugins') { r.plugins = !!body.on; save(r); return send({ ok: true }) }   // 방 주인이 이 방을 플러그인에 열거나 닫음
+    if (q.method === 'GET' && !act && isOwner) { if (r.readN !== r.messages.length) { r.readN = r.messages.length; save(r) } return send(view(r)) }   // 방 주인이 방을 열어 보고 있으면 다 읽음(목록 알림 숫자, 12-01)
     if (q.method === 'POST' && isOwner && act === 'rename') { const t = String(body.title || '').trim().slice(0, 200); if (!t) throw bad('이름을 적어 주세요'); r.title = t; save(r); return send({ ok: true }) }
     if (q.method === 'POST' && isOwner && act === 'resume') {
       const live = (p) => [...waiters].some((w) => w.p === p) || Date.now() - (p.waitAt || 0) < 35000 // 지금 wait로 붙어 있는 사람
@@ -371,7 +371,7 @@ http.createServer(async (q, s) => {
       save(r); bump(r)
       if (added.length) { for (const p of added) p.leased = Date.now() + 60000; await prepare(r); for (const p of added) p.leased = 0 }
       return send({ ok: true, added: added.length, self: selfCodes(added.filter((p) => p.machine === 'tool'), r) }) }   // 방금 더한 참가자 코드만(높음 2)
-    if (q.method === 'POST' && isOwner && act === 'kick') { // 참가자 내보내기(12-01 유건 「역으로 방에서 빼는 것도 가능하게」). 나간 참가자는 다음 wait에서 done을 받아 하던 일로 돌아간다
+    if (q.method === 'POST' && isOwner && act === 'kick') { // 참가자 내보내기. 나간 참가자는 다음 wait에서 done을 받아 하던 일로 돌아간다
       if (!R.isChat(r)) throw bad('대화방에서만 내보낼 수 있습니다'); const x = r.people.find((y) => y.id === body.pid); if (!x) throw bad('없는 참가자', 404)
       R.chatLeave(r, x, '내보냄'); save(r); bump(r); pushOrca(r); return send({ ok: true }) }
     if (q.method === 'POST' && isOwner && act === 'pin') { r.pin = !!body.on; save(r); return send({ ok: true }) }

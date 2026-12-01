@@ -93,7 +93,7 @@ export function called(r, text) { // @짧은이름(「 - 」 앞). 가장 긴 �
   return out
 }
 export const HOST = '주최자'
-export function tell(r, text) { // 화면·소집 명령에서 쓴 글. 누가 썼는지 증명되지 않아 유건님 이름을 쓰지 않는다(진행자는 에이전트 한 명)
+export function tell(r, text) { // 화면·소집 명령에서 쓴 글. 누가 썼는지 증명되지 않아 방 주인 이름을 쓰지 않는다(진행자는 에이전트 한 명)
   if (r.status === 'done') throw new Error('끝난 회의입니다')
   post(r, HOST, text, 'owner')
   const c = called(r, text); for (const id of c) if (!r.calls.includes(id)) r.calls.push(id)
@@ -137,8 +137,8 @@ export function waitFor(r, p) { // seen은 말하거나 넘길 때만 확정한�
   return { state: 'turn', text: `회의: ${r.topic}${goal}\n\n${fresh()}\n\n— ${job}` }
 }
 
-// ---- 대화(2026-12-01 유건 「'회의 소집'이 아닌 '새 대화'로」): 진행자·주제·목표 없이 에이전트만 골라 여는 방 ----
-// 주인(유건님) 글 → @지목한 에이전트, 없으면 방의 에이전트 모두가 차례로 답한다. 에이전트가 @로 다른 에이전트를 부르면 그 사람도 차례를 받는다(주인 글 한 번에 HOPS번까지).
+// ---- 대화: 진행자·주제·목표 없이 에이전트만 골라 여는 방 ----
+// 방 주인 글 → @지목한 에이전트, 없으면 방의 에이전트 모두가 차례로 답한다. 에이전트가 @로 다른 에이전트를 부르면 그 사람도 차례를 받는다(주인 글 한 번에 HOPS번까지).
 // 할 일이 없으면 방은 쉬고(차례 없음) 끝나지 않는다. 오르카 참가자는 서버가 차례마다 오르카 메시지로 알린다(push).
 export const HOPS = 6
 export const isChat = (r) => r.kind === 'chat'
@@ -150,7 +150,7 @@ export function newChat({ who }) {
 const live = (p) => p && ['joined', 'invited'].includes(p.state)
 // 플러그인 참가자(machine 'tool', 12-01): Claude Code·Codex·agy 등에서 에이지트 MCP로 들어온 에이전트. 차례를 받지 않고(기다리게 하지 않음) 아무 때나 말한다
 const turnable = (r) => (id) => { const p = person(r, id); return p && p.machine !== 'tool' }
-// 이미 연 대화에 참가자 더하기(12-01 유건 「기존 방에서 추가 기능도 넣어줘」). 나갔던 사람이면 그 자리를 되살린다.
+// 이미 연 대화에 참가자 더하기. 나갔던 사람이면 그 자리를 되살린다.
 // 새로 온 사람은 첫 차례에 최근 글 20개까지만 받는다(방 처음부터 쏟지 않음)
 export function chatAdd(r, w) {
   let p = r.people.find((x) => (w.orca && x.orca === w.orca) || (x.machine === w.machine && x.name === w.name))

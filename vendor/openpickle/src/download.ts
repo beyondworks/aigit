@@ -4,7 +4,6 @@ import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-/** Publish only a complete download. The chosen path may replace a file, as before. */
 export async function saveAttachmentResponse(response: Response, out: string): Promise<number> {
   const body = response.body;
   if (!body) throw new Error("The attachment response has no file body.");

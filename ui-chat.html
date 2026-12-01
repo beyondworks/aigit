@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>에이지트</title>
 <style>
-/* 오르카 테마를 따른다(2026-12-01 유건 「채팅창 UI, 체크박스, 컴포넌트, 입력창 등등 Orca UI 및 테마와 통일」).
+/* 오르카 테마를 따른다.
    오르카 패널 안에서는 오르카가 --orca-* 변수를 넘기고, 브라우저(플로팅 포함)에서는 오르카 기본값을 쓴다. */
 :root{color-scheme:light;--bg:var(--orca-background,#fff);--fg:var(--orca-foreground,#0a0a0a);--card:var(--orca-card,#fff);--pop:var(--orca-popover,#fff);--popfg:var(--orca-popover-foreground,#0a0a0a);
 --pri:var(--orca-primary,#171717);--prifg:var(--orca-primary-foreground,#fafafa);--sec:var(--orca-secondary,#f5f5f5);--secfg:var(--orca-secondary-foreground,#171717);
@@ -133,7 +133,7 @@ return p.then(u=>{IMG[n]=u;if(img)img.src=u;return u},e=>{if(img)img.dataset.fai
 const LOGO={google:'google.svg',github:'github.svg'}
 const HI={claude:'claude.svg',antigravity:'antigravity.png',gemini:'antigravity.png',codex:'codex.png',kimi:'kimi.png',pickle:'pickle.png',muse:'muse.png',aside:'aside.png'}
 const short=n=>String(n||'').split(' - ')[0]
-// 단색 심볼(12-01 유건 「GPT로고도 심볼로 통일해줘. 시스템 테마에 묻히지 않게」): 글자색(테마)을 따라 어두운 화면에선 흰색, 밝은 화면에선 검정
+// 단색 심볼: 글자색(테마)을 따라 어두운 화면에선 흰색, 밝은 화면에선 검정
 const MONO={codex:'<path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/>',tool:'<path d="M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0zM12 17v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',terminal:'<path d="M5 17l5-5-5-5M12 19h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'}
 let PROF={}   // 피클·뮤즈 이름·아바타(서버 profiles)
 const pn=(name,mach)=>(PROF[mach]&&PROF[mach].name)||short(name)
@@ -159,11 +159,11 @@ if(lines.length===1&&prompts(lines[0])){d.append(pbuttons(prompts(lines[0])));co
 if(lines.every(l=>/^\s*(\d+[.)]|[-*•])\s+/.test(l))){const ol=/^\s*\d/.test(lines[0]);const L=E(ol?'ol':'ul');if(ol){const n=parseInt(lines[0]);if(n>1)L.start=n}for(const l of lines){const li=E('li');inl(l.replace(/^\s*(\d+[.)]|[-*•])\s+/,''),li);L.append(li)}d.append(L);continue}
 if(lines.length===1&&/^\s*!\[[^\]]*\]\([^)\s]+\)\s*$/.test(lines[0])){const m=/!\[([^\]]*)\]\(([^)\s]+)\)/.exec(lines[0]);const f=E('div','fig');f.append(pic(m[1],m[2]));d.append(f);continue}
 const p=E('p');lines.forEach((l,k)=>{const h=/^#{1,6}\s+/.test(l);if(k)p.append('\n');if(h){const b=E('strong');inl(l.replace(/^#{1,6}\s+/,''),b);p.append(b)}else inl(l,p)});d.append(p)}}
-// 피클 카드 블록(```card): 제목(##)·부제(###)·그림·「**이름** 값」 줄·링크 줄 → 피클 앱 카드처럼(12-01 유건 「피클 화면이랑 똑같이 올라오게 해줘. 이미지나 링크도」)
-// 피클 단추(12-01 유건 「버튼 안 뜨는거 고쳐줘」): 피클은 카드·글 끝에 [이름](prompt:보낼 말)을 단추로 보낸다. 보낼 말 안에 괄호가 있어(예: 내일(12/02)) 괄호 짝을 세며 읽는다.
+// 피클 카드 블록(```card): 제목(##)·부제(###)·그림·「**이름** 값」 줄·링크 줄 → 피클 앱 카드처럼
+// 피클 단추: 피클은 카드·글 끝에 [이름](prompt:보낼 말)을 단추로 보낸다. 보낼 말 안에 괄호가 있어(예: 내일(12/02)) 괄호 짝을 세며 읽는다.
 // 누르면 그 말을 내 글로 방에 보내고(피클 앱에서 단추를 누른 것과 같음), 마지막 단추가 주 단추
 function prompts(line){const out=[];let i=0;const t=line.trim();while(i<t.length){if(t[i]===' '){i++;continue}if(t[i]!=='[')return null;const mm=/\]\((prompt|act):/.exec(t.slice(i));if(!mm)return null;const e=i+mm.index,st=e+mm[0].length,label=t.slice(i+1,e);let k=st,dep=1;for(;k<t.length&&dep;k++){if(t[k]==='(')dep++;else if(t[k]===')')dep--}if(dep)return null;out.push({label,prompt:t.slice(st,k-1),act:mm[1]==='act'});i=k}return out.length?out:null}   // 뮤즈 화면 단추는 act:
-// 누른 단추(12-01 유건 「버튼을 누르면 바뀌는 액션도 동일하게」): 한 번 누르면 그 글의 단추가 모두 잠기고, 누른 단추만 ✓로 남는다(휴대폰에서 눌러도 같음)
+// 누른 단추: 한 번 누르면 그 글의 단추가 모두 잠기고, 누른 단추만 ✓로 남는다(휴대폰에서 눌러도 같음)
 let PCTX=null
 function pbuttons(list){const r=E('div','pbtns'),cx=PCTX,base=cx?cx.k:0;if(cx)cx.k+=list.length;const chosen=cx&&cx.chosen!=null?cx.chosen-base:null,done=cx&&cx.chosen!=null
 list.forEach((p,i)=>{const on=done&&chosen===i,b=E('button','btn'+(p.act?' act':'')+(done?(on?' chosen':' dim'):(!p.act&&i===list.length-1?' pri':'')));b.type='button';b.title=p.prompt;if(on){b.innerHTML='<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg>';b.append(p.label)}else b.textContent=p.label;b.disabled=done
@@ -187,7 +187,7 @@ const tm=t=>new Date(t).toLocaleTimeString(LANG==='ko'?'ko-KR':'en-US',{hour:'nu
 const EMPTY=$('empty')   // 방을 열면 DOM에서 빠지므로 처음에 붙잡아 둔다(12-01: 목록으로 돌아올 때 「null」이 찍힘)
 let cur=null,last='',rl='',D=false,R=null
 $('lt').textContent=S.rooms;
-// 패널 머리 로고(12-01 유건 「'대화' 있는 자리에 로고 넣으라고 해줘. 테마에 따라 바뀌게.」): assets/aigit.svg가 있으면 글자 대신 넣는다.
+// 패널 머리 로고: assets/aigit.svg가 있으면 글자 대신 넣는다.
 // 그림 안의 색은 모두 currentColor로 바꿔 패널 글자색(테마)을 따른다. 파일이 없으면 「대화」 글자 그대로
 fetch(ASSET+'aigit.svg?v='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>{if(!t)return;const d=new DOMParser().parseFromString(t,'image/svg+xml').documentElement;if(!d||d.tagName.toLowerCase()!=='svg')return
 d.querySelectorAll('script,foreignObject,style,title,animate,set,animateTransform,animateMotion').forEach(x=>x.remove());for(const x of [d,...d.querySelectorAll('*')]){for(const a of [...x.attributes]){if(/^on/i.test(a.name)||/href/i.test(a.name)&&!/^#/.test(a.value))x.removeAttribute(a.name);else if((a.name==='fill'||a.name==='stroke')&&a.value!=='none')x.setAttribute(a.name,'currentColor');else if(a.name==='style')x.setAttribute('style',a.value.replace(/(fill|stroke)\s*:\s*(?!none)[^;]+/g,'$1:currentColor'))}}
@@ -216,7 +216,7 @@ function marks(){for(const x of document.querySelectorAll('.rw.dropt,.rw.dropb')
 async function moveRoom(src,dst,after){const ids=LIST.map(x=>x.id).filter(id=>id!==src.id);let i=ids.indexOf(dst.id);if(i<0)return;ids.splice(after?i+1:i,0,src.id)
 try{if(!!src.pin!==!!dst.pin)await api('rooms/'+src.id+'/pin',{on:!!dst.pin});await api('rooms-order',{ids})}catch(x){}rl='';rooms()}
 function rename(w,r){popClose();const btn=w.querySelector('.room');const b=w.querySelector('.tx b');if(!btn||!b)return;EDIT=r.id
-// 입력칸을 단추(button) 안에 두면 스페이스가 단추 누르기로 처리된다(12-01 유건 「스페이스 치면 엔터와 같은 효과」) → 바꾸는 동안 단추를 일반 상자로 바꾼다
+// 입력칸을 단추(button) 안에 두면 스페이스가 단추 누르기로 처리된다 → 바꾸는 동안 단추를 일반 상자로 바꾼다
 const box=E('div',btn.className+' editing');box.append(...btn.childNodes);btn.replaceWith(box);const i=E('input','ren');i.value=r.title||r.topic||'';i.setAttribute('aria-label',S.rename);b.replaceWith(i);i.focus();i.select();let done=false
 const fin=save=>{if(done)return;done=true;EDIT=null;const t=i.value.trim();if(save&&t&&t!==(r.title||r.topic))api('rooms/'+r.id+'/rename',{title:t}).then(()=>{rl='';last='';tick()}).catch(x=>{rl='';tick()});else{rl='';rooms()}}
 i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&!e.isComposing){e.preventDefault();fin(true)}else if(e.key==='Escape'){e.preventDefault();fin(false)}};i.onblur=()=>fin(true);i.onclick=e=>e.stopPropagation();i.ondblclick=e=>e.stopPropagation()}
@@ -262,7 +262,7 @@ if(c.kind==='browser'){const o=E('div','opts');if(open&&c.live){const v=E('butto
 const st=c.note||S.cs[c.state];if(st)d.append(E('div','st',st));return d}
 // ---- 보내기 ----
 $('text').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('say').requestSubmit()}}
-// ---- 첨부(12-01 유건 「이미지 및 파일 첨부 등 실제 앱과 사용자 경험 같게」): 클립 단추·끌어 놓기·붙여 넣기. 큰 사진은 1600px JPEG로 줄여 올린다 ----
+// ---- 첨부: 클립 단추·끌어 놓기·붙여 넣기. 큰 사진은 1600px JPEG로 줄여 올린다 ----
 let ATT=[]
 const upId=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,'0')).join('')
 async function shrinkImg(f){if(!/^image\/(png|jpeg|webp)$/.test(f.type))return f;try{const bmp=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bmp.width,bmp.height));if(k===1&&f.size<600e3)return f;const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.85));return new File([b],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'})}catch{return f}}
@@ -294,7 +294,7 @@ if(was.has(s.machine+'|'+s.key)&&!c.disabled)c.checked=true;r.append(c,dot(s.sta
 if(!m.sessions.length)pc.append(E('div','ph',S.none));out.push(pc)}
 $('pick').replaceChildren(...out);chk()}
 function chk(){const n=$('pick').querySelectorAll('.cb:checked:not(:disabled)').length;$('sel').textContent=S.sel(n);$('open').disabled=!n}
-// 설정(12-01 유건 「패널에서 클릭 몇 번으로 설정과 연결」): 피클·뮤즈·Aside와 다른 도구를 눌러서 연결. 서버 /api/setup(방 주인만)
+// 설정: 피클·뮤즈·Aside와 다른 도구를 눌러서 연결. 서버 /api/setup(방 주인만)
 let SET=null,SBUSY=null,SMSG=null,PLOGIN=0
 const TICON={pickle:'pickle',muse:'muse',aside:'aside',codex:'codex',antigravity:'antigravity',gemini:'gemini',cursor:'cursor',kimi:'kimi'}
 async function openSet(){popClose();$('st').textContent=S.setT;$('sdlg').showModal();if(!SET)$('set').replaceChildren(E('div','ph',S.loading));await loadSet()}

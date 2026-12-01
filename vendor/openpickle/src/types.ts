@@ -1,9 +1,3 @@
-// Wire types of the Pickle character API (https://character-api-prod.picklemem.com).
-//
-// Every type here was read off real traffic of the iOS app (build 202611071128, version 1.1.19)
-// and, for room history, off live responses.
-// Field names stay in the server's snake_case so that a response can be passed through untouched.
-// A string union that ends in `(string & {})` lists the values seen in traffic; other values exist.
 
 type Open<T extends string> = T | (string & {});
 
@@ -12,11 +6,8 @@ export interface StatusOk {
 }
 
 export interface ApiErrorBody {
-  /** Machine-readable reason, e.g. `location_disabled`, or `token_expired` (seen on a live probe). */
   detail: string;
 }
-
-// ---- Account and session ----
 
 export interface Onboarding {
   region_name: string;
@@ -29,7 +20,6 @@ export interface Onboarding {
   display_name: string;
   profile_avatar_present: boolean;
   suspension_reason: string;
-  /** `YYYY-MM-DD` */
   birthday: string;
   consented: boolean;
   consent_marketing: boolean;
@@ -59,11 +49,9 @@ export interface RegisterResponse extends AccountState {
 export interface SessionRequest {
   bgm_library: string[];
   app_version: string;
-  /** Hash of the UI vocabulary the app holds; also sent as `X-Pickle-Vocabulary`. */
   vocabulary: string;
   rig_ready: boolean;
   client_connect_id: string;
-  /** The app sends `none` when it does not need a LiveKit room joined right away. */
   room_demand: Open<"none">;
   platform: Open<"ios" | "android">;
   app_build: string;
@@ -95,7 +83,6 @@ export interface CreditUsage {
   remaining: number;
   bonus: number;
   exhausted: boolean;
-  /** ISO 8601 */
   reset_at: string;
   ticket_credits: number;
   tickets: number;
@@ -116,7 +103,6 @@ export interface LevelMilestone {
 }
 
 export interface JellyRewards {
-  /** `YYYY-MM-DD` */
   day: string;
   checkin_available: boolean;
   checkin_amount: number;
@@ -136,7 +122,6 @@ export interface CharacterStatus {
   level: number;
   xp: number;
   xp_next: number;
-  /** 0..1 */
   satiety: number;
   portrait_redraw_due: boolean;
   body_color: string;
@@ -158,19 +143,12 @@ export interface CharacterStatus {
 export interface PortraitReferenceView {
   yaw_deg: number;
   pitch_deg: number;
-  /** Face-rig channel values keyed by `<bone>.<property>.<axis>`. */
   channels: Record<string, number>;
 }
 
-/**
- * `POST /api/session`. The response carries about 100 keys, most of them client
- * configuration for the 3D world; the ones a client is likely to use are typed.
- */
 export interface SessionResponse extends AccountState {
-  /** LiveKit room name, `character_prod_user_<user_id>`. */
   room: string;
   livekit_url: string;
-  /** LiveKit access token (HS256, about 6 hours). Also the bearer for `POST /api/telemetry`. */
   token: string;
   participant_identity: string;
   session_id: string;
@@ -216,18 +194,13 @@ export interface SessionResponse extends AccountState {
 }
 
 export interface PhoneCodeRequested {
-  /** Names the texted code in `POST /api/login-sessions`. */
   pending_id: string;
-  /** Seconds the code stays valid. */
   expires_in: number;
 }
 
 export interface LoginSessionRefresh {
-  /** The new access token, valid for 5 minutes. */
   login_session_jwt: string;
-  /** When the login session ends (7 days after the refresh), ISO 8601. */
   expires_at: string;
-  /** The next refresh token. The one that was sent is spent. */
   login_session_token: string;
 }
 
@@ -236,14 +209,11 @@ export interface LoginSessionIssued extends LoginSessionRefresh {
   user_id: string;
 }
 
-// ---- Profile and character ----
-
 export interface Profile {
   kind: "profile";
   display_name: string;
   handle: string;
   phone_text: string;
-  /** `MM/DD/YYYY` */
   birthday_text: string;
   birthday_month: string;
   birthday_day: string;
@@ -271,15 +241,11 @@ export interface Character {
   jaum_material: string;
   jaum_color: string;
   solid_color: string;
-  /** `null` for jaum characters (`body_kind` is `jaum`); set for critters. */
   critter_species_name: string | null;
-  /** ISO 8601. `null` for jaum characters; set for critters. */
   critter_drawn_at: string | null;
   jars_remaining: number;
   jaum_portrait_version: number;
 }
-
-// ---- Rooms and chat ----
 
 export interface UserSummary {
   user_id: string;
@@ -296,15 +262,12 @@ export interface Room {
   room_id: string;
   kind: RoomKind;
   title: string;
-  /** `null` for the room with your own character. */
   peer: UserSummary | null;
   member_count: number;
   last_seq: number;
   read_seq: number;
   role: Open<"member">;
-  /** ISO 8601 */
   last_event_at: string;
-  /** True for rooms you only watch, such as your character talking with a friend's character. */
   observer: boolean;
   unread: number;
   muted: boolean;
@@ -326,12 +289,10 @@ export interface SyncResponse {
 
 export interface Reaction {
   seq: number;
-  /** `client_msg_id` / message id the reaction is attached to. */
   target_id: string;
   part: number;
   actor: Open<"assistant">;
   emoji: string;
-  /** Unix seconds */
   at: number;
 }
 
@@ -344,7 +305,6 @@ export interface ProfileCard {
   character_avatar_url: string;
 }
 
-/** A quoted message part. */
 export interface ReplyTo {
   target_id: string;
   part: number;
@@ -354,27 +314,19 @@ export interface ReplyTo {
   path?: string;
 }
 
-/** A stored room message. Optional fields appear only on some messages. */
 export interface HistoryItem {
   role: Open<"user" | "assistant" | "agent_request" | "subagent">;
-  /** Your messages use the `client_msg_id` they were sent with. */
   id: string;
-  /** Character replies wrap each chat bubble in `<bubble>…</bubble>`; the text may use Markdown. */
   text?: string;
-  /** Unix seconds */
   at: number;
   seq: number;
   channel?: Open<"chat" | "voice">;
-  /** Offsets of the message parts. Reactions and replies point at a part with `part`. */
   parts?: number[];
-  /** In rooms between characters: whether your character wrote it. */
   mine?: boolean;
-  /** A question the character asks you (`agent_request`), answered through a card. */
   request?: {
     kind: Open<"choice" | "card" | "otp">;
     question?: string;
     options?: { id: string; label: string }[];
-    /** One per option, in order; `null` where an option has no picture. */
     images?: (string | null)[];
     recommended?: number;
     service?: string;
@@ -384,15 +336,11 @@ export interface HistoryItem {
   reply_to?: ReplyTo | null;
   path?: string;
   title?: string;
-  /** Attachment paths (`attachments/<date>/<file>`). */
   attachments?: string[];
-  /** Image path to URL. */
   inline_images?: Record<string, string>;
   image_meta?: Record<string, { w: number; h: number; blurhash: string }>;
-  /** File path to URL. */
   inline_files?: Record<string, string>;
   file_meta?: Record<string, { name: string; size: number; pages?: number }>;
-  /** `pickle://` link to its label. */
   app_references?: Record<string, string>;
   app_reference_cards?: Record<
     string,
@@ -416,13 +364,11 @@ export interface HistoryItem {
 
 export interface CardState {
   seq: number;
-  /** The `agent_request` message the state belongs to. */
   id: string;
   state: string;
   option_id?: string;
 }
 
-/** `GET /api/rooms/{room}/history`: the newest messages, each with its reactions inline. */
 export interface HistoryWindow {
   v: 1;
   messages: (HistoryItem & { reactions?: Omit<Reaction, "seq" | "target_id">[] })[];
@@ -448,18 +394,15 @@ export interface HistoryDelta {
   read_seq: number;
 }
 
-/** `GET /api/rooms/{room}/history/page`: messages before a sequence number, oldest first. */
 export interface HistoryPage {
   v: 1;
   messages: HistoryItem[];
   reactions: Reaction[];
   card_states: CardState[];
   has_more: boolean;
-  /** The `before_seq` of the next older page: the oldest `seq` in this page while `has_more`. */
   next_before: number;
 }
 
-/** What a message was sent from. Only `offer` (`id` = `offer_id`) was seen in send captures. */
 export interface MessageContext {
   id: string;
   kind: Open<"offer">;
@@ -470,24 +413,19 @@ export interface MessageContext {
 export interface SendMessageResponse {
   status: "ok";
   responder: Open<"chat">;
-  /** `null` in every observed response; a number is assumed possible. */
   seq: number | null;
 }
-
-// ---- Phone calls ----
 
 export interface PhoneCallLine {
   id: string;
   line_id: string;
   speaker: Open<"me" | "them">;
   text: string;
-  /** Keypad input represented by this line, when present. */
   keys?: string;
   joins_previous: boolean;
   joins_next: boolean;
 }
 
-/** `GET /api/phone-calls/{call_id}`: call state and the transcript collected so far. */
 export interface PhoneCallTranscript {
   kind: "phone_call";
   call_id: string;
@@ -508,23 +446,18 @@ export interface PhoneCallTranscript {
 }
 
 export interface EndPhoneCallOptions {
-  /** Defaults to a new random UUID. Reuse an id when retrying the same action. */
   actionId?: string;
   inCall?: boolean;
 }
 
-// ---- Social ----
-
 export interface Friend extends UserSummary {
   character_level?: number;
-  /** ISO 8601 */
   since: string;
   relation_label: string;
   speech_style: string;
 }
 
 export interface FriendRequest extends UserSummary {
-  /** ISO 8601 */
   requested_at: string;
 }
 
@@ -535,9 +468,7 @@ export interface InviteMember {
 
 export interface SocialScopes {
   friends: { friends: Friend[]; birthdays_this_week: unknown[]; friends_reward_granted: boolean };
-  /** `incoming` was empty in the studied traffic. */
   requests: { incoming: unknown[]; outgoing: FriendRequest[] };
-  /** Empty in the studied traffic. */
   blocked: { blocked: unknown[] };
   invite: {
     invite_only: boolean;
@@ -553,19 +484,15 @@ export interface SocialScopes {
 
 export type SocialScope = keyof SocialScopes;
 
-/** Each scope is answered on its own, with its own HTTP-like status. */
 export interface SocialSnapshot<S extends SocialScope = SocialScope> {
   v: 1;
   scopes: { [K in S]: { status: number; data: SocialScopes[K] } };
 }
 
-// ---- Screens (server-driven UI data) ----
-
 export interface HandoffItem {
   name: string;
   title: string;
   state: Open<"done" | "canceled" | "running" | "planned">;
-  /** Present on completed and older entries; active entries may use the log and phone fields. */
   subtitle?: string;
   requested_at_epoch_ms: number;
   finished_at_epoch_ms?: number;
@@ -591,13 +518,11 @@ export interface HandoffsScreen {
 }
 
 export interface HandoffPlanBlock {
-  /** `prose` in the captured response; other block types remain readable. */
   type: Open<"prose">;
   markdown?: string;
 }
 
 export interface HandoffLogEntry {
-  /** `report`, `page`, `shell`, …; the server may add kinds without a client update. */
   type: Open<"report" | "start" | "page" | "shell" | "web" | "browser">;
   text?: string;
 }
@@ -607,7 +532,6 @@ export interface HandoffLogNode {
   text?: string;
 }
 
-/** `GET /api/screens/handoff?name=`: one task's plan and progress log. */
 export interface HandoffScreen {
   kind: Open<"handoff">;
   state: Open<"done" | "canceled" | "running" | "planned">;
@@ -622,12 +546,10 @@ export interface HandoffScreen {
 }
 
 export interface ExtraConversation {
-  /** `<kind>:<id>`, e.g. `phone:<call_id>`. */
   id: string;
   kind: Open<"phone" | "clone">;
   title: string;
   subtitle: string;
-  /** ISO 8601 */
   at: string;
   date_label: string;
   room_id: string;
@@ -648,23 +570,17 @@ export interface RoulettePromoScreen {
   announce: boolean;
 }
 
-/** A run of a search snippet; `match` marks the runs that matched the query. */
 export interface MessageSearchSegment {
   text: string;
   match: boolean;
 }
 
 export interface MessageSearchItem {
-  /** `<kind>:<seq>`, e.g. `chat:42`. */
   id: string;
-  /** `chat` in every observed result; `call_id` and `line_id` suggest call results too. */
   kind: Open<"chat">;
-  /** The snippet around the match, cut with `…`, in matching and non-matching runs. */
   segments: MessageSearchSegment[];
   label: string;
-  /** e.g. `Nov 16` */
   date_label: string;
-  /** Empty for messages in the chat with your character. */
   room_id: string;
   call_id: string;
   seq: number;
@@ -676,54 +592,39 @@ export interface MessageSearchScreen {
   items: MessageSearchItem[];
 }
 
-/** The life areas Explore groups offers by, in the order of `ExploreSectionsScreen.areas`. */
 export type OfferArea = Open<"money" | "shopping" | "health" | "people" | "work" | "travel" | "home" | "fun">;
 
-/** Something the character offers to do for you, shown on the Explore screen. */
 export interface Offer {
   offer_id: string;
   title: string;
   detail: string;
-  /** The message the app sends to the character when the offer is tapped. */
   cta_label: string;
-  /** URL of a PNG icon. */
   icon_image: string;
-  /** SF Symbol name, one per area, e.g. `banknote` for `money`. */
   icon_symbol: string;
   area: OfferArea;
-  /** e.g. `1,234 people asked for this`; empty on a few offers. */
   accepted_users_label: string;
-  /** What the character will do, in order; often empty. */
   steps: string[];
-  /** Usually `[area]`. */
   areas: OfferArea[];
 }
 
 export interface ExploreSection {
-  /** e.g. `popular`, `money_back`, `travel` */
   section_id: string;
   title: string;
-  /** Every offer of the section. The app shows `preview_count` of them before it is expanded. */
   items: Offer[];
   preview_count: number;
   expand_count: number;
-  /** The areas of the section's offers. */
   areas: OfferArea[];
 }
 
 export interface ExploreSectionsScreen {
   kind: "explore-sections";
   areas: OfferArea[];
-  /** The offers of the `popular` section. */
   popular_ids: string[];
   sections: ExploreSection[];
-  /** The offers past each section's preview, each once. */
   more_items: (Offer & { section_id: string })[];
-  /** Every offer once, in the server's ranking, without `steps`. */
   ranked_items: (Omit<Offer, "steps"> & { section_id: string })[];
 }
 
-/** Screen kinds whose `/api/screens/<kind>` response was present in traffic. */
 export interface KnownScreens {
   handoffs: HandoffsScreen;
   "extra-conversations": ExtraConversationsScreen;
@@ -731,8 +632,6 @@ export interface KnownScreens {
   "message-search": MessageSearchScreen;
   "explore-sections": ExploreSectionsScreen;
 }
-
-// ---- Device ----
 
 export type PermissionSource = Open<
   | "apple-calendar"
@@ -755,13 +654,9 @@ export type PermissionState = Open<
 export interface PermissionSnapshot {
   source: PermissionSource;
   state: PermissionState;
-  /** ISO 8601 without fractional seconds, e.g. `2026-11-16T10:14:36Z`. */
   reported_at: string;
 }
 
-// ---- UI definitions ----
-
-/** `GET /api/ui-definitions`: the server-driven UI bundle (about 2 MB). */
 export interface UiDefinitions {
   tokens: Record<string, unknown>;
   styles: Record<string, unknown>;
@@ -769,18 +664,13 @@ export interface UiDefinitions {
   navigation: Record<string, unknown>;
   components: Record<string, unknown>;
   screens: Record<string, unknown>;
-  /** Example data for each screen data kind, shaped like the live responses. */
   samples: Record<string, unknown>;
-  /** The JavaScript program that runs the end-to-end credential protocol on device. */
   secure_program: { source: string; signatures: Record<string, string>; release: Record<string, unknown> };
   strings: Record<string, { hash: string }>;
   assets_base_url: string;
   [key: string]: unknown;
 }
 
-// ---- Secure (enclave credential protocol) ----
-
-/** A signed statement: base64url JSON `body` and its signature. */
 export interface SignedStatement {
   body: string;
   sig: string;
@@ -794,7 +684,6 @@ export interface SecureAccount {
 export interface EnclaveNode {
   v: 1;
   platform: Open<"nitro">;
-  /** Base64url COSE_Sign1 AWS Nitro attestation document. */
   document: string;
   node: string;
   challenge: string;
@@ -822,7 +711,6 @@ export interface LogStoreListingsRequest {
 
 export interface LogStoreListing {
   prefix: string;
-  /** Presigned S3 `ListObjectVersions` URL, valid for about 5 minutes. */
   list_url: string;
   delimiter: string;
 }

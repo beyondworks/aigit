@@ -1,4 +1,3 @@
-/** Public native-client identifiers supplied from a verified OAuth flow; not credentials. */
 export const KAKAO_NATIVE_APP_KEY = "41aae57a320049f89503212f8452b399";
 export const KAKAO_REDIRECT_URI = `kakao${KAKAO_NATIVE_APP_KEY}://oauth`;
 export const KAKAO_IOS_BUNDLE_ID = "com.pickle.client";
@@ -55,7 +54,6 @@ export async function exchangeKakaoCode(
       body: new URLSearchParams({ grant_type: "authorization_code", client_id: config.clientId,
         redirect_uri: config.redirectUri, code, code_verifier: verifier, ios_bundle_id: config.iosBundleId }).toString(),
     });
-    // Never surface OAuth bodies: they can contain credentials or reflect the submitted code.
     if (!response.ok) throw new KakaoError([400, 401, 403].includes(response.status) ? "auth" : "api", `Kakao token exchange failed (${response.status})`);
     const body = await response.json().catch(() => null) as { id_token?: unknown } | null;
     if (typeof body?.id_token !== "string" || !body.id_token) throw new KakaoError("api", "Kakao response has no id_token");

@@ -1,8 +1,6 @@
-// `GET /api/events`: the server-sent event stream the app keeps open while in the foreground.
 
 import type { CharacterStatus, CreditUsage, JellyRewards, LevelMilestone, Plan, Room, UserSummary } from "./types.ts";
 
-/** One parsed SSE frame. `data` is the raw text, lines joined with `\n`. */
 export interface SseFrame {
   event: string;
   data: string;
@@ -10,7 +8,6 @@ export interface SseFrame {
   retry?: number;
 }
 
-/** Incremental SSE parser (WHATWG event-stream format). Feed it text chunks in any split. */
 export class SseParser {
   private buffer = "";
   private event = "";
@@ -20,8 +17,6 @@ export class SseParser {
   private afterCarriageReturn = false;
 
   push(chunk: string): SseFrame[] {
-    // A "\r" ends its line without waiting for what follows, because nothing may follow. A "\n"
-    // that opens the next chunk is then the second half of the same "\r\n".
     if (this.afterCarriageReturn && chunk.startsWith("\n")) {
       chunk = chunk.slice(1);
       this.afterCarriageReturn = false;
@@ -65,26 +60,18 @@ export class SseParser {
   }
 }
 
-// ---- Typed events ----
-//
-// Typed payloads carry `v: 1`. The event name and, where present, `kind` select the shape.
-// A payload that does not match a typed shape arrives as `{ event: "unknown", name, data }`.
-
 export type ChatEvent =
   | {
       kind: "user";
       role: string;
-      /** The `client_msg_id` the message was sent with. */
       id: string;
       text: string;
-      /** Unix seconds */
       at: number;
       seq: number;
       channel: string;
       prev_seq?: number;
     }
   | {
-      /** A character reply. `text` wraps each chat bubble in `<bubble>…</bubble>`. */
       kind: "assistant";
       role: string;
       id: string;
@@ -96,7 +83,6 @@ export type ChatEvent =
       prev_seq: number;
     }
   | {
-      /** A partial character reply before it is assigned a room sequence number. */
       kind: "assistant_partial";
       role: string;
       id: string;
@@ -106,7 +92,6 @@ export type ChatEvent =
       parts: number[];
     }
   | {
-      /** A stored subagent result linked to a path. */
       kind: "subagent";
       role: string;
       id: string;
@@ -145,7 +130,6 @@ export type UsageEvent =
       kind: "plan";
       plan: Plan["id"];
       plan_rank: number;
-      /** `null` in every observed event (free plan). */
       expires_at: string | null;
       credits: CreditUsage;
     };
@@ -171,14 +155,12 @@ type PicklePayloadEvent =
   | { event: "usage"; data: V1<UsageEvent> }
   | { event: "status"; data: V1<CharacterStatus> }
   | { event: "widget"; data: V1<WidgetEvent> }
-  /** A change to the room list; call `sync()` when `rev` moves past what you hold. */
   | { event: "sync"; data: V1<{ rev: number }> }
   | { event: "room"; data: V1<RoomEvent> }
   | { event: "unknown"; name: string; data: unknown };
 
 export type PickleEvent =
   | PicklePayloadEvent
-  /** Suggested reconnect delay in milliseconds, as a non-negative safe integer. */
   | { event: "retry"; delayMs: number };
 
 type Check<T> = (value: unknown) => value is T;
@@ -350,7 +332,6 @@ const isRoom = variants<RoomEvent>({
   },
 });
 
-/** Decodes non-empty payloads, not retry hints. Unknown events keep JSON or raw text. */
 export function toPickleEvent({ event: name, data: raw }: SseFrame): PicklePayloadEvent | undefined {
   if (raw === "") return undefined;
   let data: unknown;

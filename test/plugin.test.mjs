@@ -40,7 +40,7 @@ test('플러그인 열쇠: 예약 이름·남의 이름 거부, 플러그인 방
     assert.equal((await call(plug, 'POST', `rooms/${pr.id}/add`, { who: [{ machine: 'tool', name: 'Codex - a' }] })).j.self.length, 0)   // 이미 있는 이름은 코드 다시 안 줌
     assert.equal((await call(plug, 'POST', `rooms/${pr.id}/add`, { who: [{ machine: 'orca', key: 'x' }] })).status, 403)   // 자기 자신만
     for (const act of ['tell', 'delete', 'kick', 'rename', 'archive', 'plugins']) assert.equal((await call(plug, 'POST', `rooms/${pr.id}/${act}`, { text: 'x' })).status, 403, act)
-    // 플러그인이 연 방도 유건님이 닫으면 닫힌다
+    // 플러그인이 연 방도 방 주인이 닫으면 닫힌다
     await call(own, 'POST', `rooms/${pr.id}/plugins`, { on: false }); assert.equal((await call(plug, 'GET', `rooms/${pr.id}`)).status, 403)
     // 첨부 올리기 검증(첨부 검수 중간 2): 정수 아닌 조각 번호, 점 없는 이름, 조각 수 바뀜, 플러그인 열쇠 거부
     assert.equal((await call(own, 'POST', 'upload', { id: 'a1b2c3d4e5f60718', i: 0.5, n: 2, name: 'a.txt', b64: 'eA==' })).status, 400)
@@ -51,7 +51,7 @@ test('플러그인 열쇠: 예약 이름·남의 이름 거부, 플러그인 방
     const okUp = (await call(own, 'POST', 'upload', { id: 'a1b2c3d4e5f6071b', i: 0, n: 1, name: 'a.txt', b64: 'eA==' })).j
     const got = await fetch(`http://127.0.0.1:${PORT}/api/media/${okUp.media}`, { headers: { 'x-agenttalk': own } })
     assert.equal(got.headers.get('content-disposition'), 'attachment'); assert.match(got.headers.get('content-security-policy') || '', /sandbox/)
-    // 유건님이 연 방을 플러그인에 열면 볼 수 있다
+    // 방 주인이 연 방을 플러그인에 열면 볼 수 있다
     await call(own, 'POST', `rooms/${ownRoom.id}/plugins`, { on: true })
     assert.equal((await call(plug, 'GET', `rooms/${ownRoom.id}`)).status, 200)
   } finally { s.kill(); await nap(200); fs.rmSync(H, { recursive: true, force: true }) }

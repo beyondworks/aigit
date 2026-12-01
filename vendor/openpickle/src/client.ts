@@ -39,35 +39,20 @@ import type {
 
 export const DEFAULT_BASE_URL = "https://character-api-prod.picklemem.com";
 
-/** What the app says about itself in request headers. */
 export interface ClientProfile {
-  /** `X-Client-Version` */
   appVersion: string;
-  /** `X-Client-Build` */
   appBuild: string;
-  /** `X-Client-Platform` (UI definitions) and `platform` (session). */
   platform: "ios" | "android";
   userAgent: string;
-  /** `X-Pickle-Language` */
   language: string;
-  /** `X-Pickle-Language-Source` */
   languageSource: string;
   acceptLanguage: string;
-  /**
-   * `X-Pickle-Storefront-Country`, an App Store storefront code such as `KOR`. When `null`, the
-   * header is left out and `X-Pickle-Store-Country-Resolved` is `false`, as the app does before
-   * StoreKit answers.
-   */
   storefrontCountry: string | null;
-  /** `X-Pickle-Device-Region` */
   deviceRegion: string;
-  /** `X-Client-Timezone`, sent with session and register calls. */
   timezone: string;
-  /** Hash of the UI vocabulary, `X-Pickle-Vocabulary`. */
   vocabulary: string;
 }
 
-/** The iOS app the studied traffic came from (version 1.1.19, build 202611071128, Korea). */
 export const IOS_PROFILE: ClientProfile = {
   appVersion: "1.1.19",
   appBuild: "202611071128",
@@ -82,18 +67,6 @@ export const IOS_PROFILE: ClientProfile = {
   vocabulary: "6d926b057792cf46",
 };
 
-/**
- * How the client gets its bearer token.
- *
- * - `accessToken`: a token, or a function asked for one before every request. Access tokens
- *   expire 5 minutes after issue.
- * - `loginSession`: a refresh token (`login_session_token`, `ls_…`), from `verifyPhoneCode()` or
- *   a stored earlier one. The client trades it for access tokens through
- *   `POST /api/login-sessions/refresh` as they run out. Every refresh spends the token and
- *   returns the next one, which `onRotate` must store; a lost token ends the login session.
- * - neither: a signed-out client. It can only request and verify a phone code and read the UI
- *   definitions.
- */
 export type Credentials =
   | { accessToken: string | (() => string | Promise<string>); loginSession?: never }
   | {
@@ -106,9 +79,7 @@ export type Credentials =
   | { accessToken?: never; loginSession?: never };
 
 export type PickleClientOptions = Credentials & {
-  /** The device id the app reports (iOS `identifierForVendor`). Defaults to a new random one. */
   deviceId?: string;
-  /** `X-Client-Launch-Id`: one id per app launch. Defaults to a new random one. */
   launchId?: string;
   profile?: Partial<ClientProfile>;
   baseUrl?: string;
@@ -116,22 +87,14 @@ export type PickleClientOptions = Credentials & {
 };
 
 export interface RequestOptions {
-  /** Pass URLSearchParams to preserve duplicate query keys and their order. */
   query?: Record<string, string | number | undefined> | URLSearchParams;
-  /** Serialized as JSON. */
   body?: unknown;
   headers?: Record<string, string>;
-  /** Raw request body (bytes), sent as is with headers['Content-Type']. Added for attachment uploads (agenttalk 12-01). */
   rawBody?: Uint8Array;
-  /**
-   * `bearer` (default): app identity headers and the bearer token. `app`: identity headers only.
-   * `token`: the bearer token only. `none`: neither.
-   */
   auth?: "bearer" | "app" | "token" | "none";
   signal?: AbortSignal;
 }
 
-/** A non-2xx response. `detail` is the server's reason code when it sent one. */
 export class PickleApiError extends Error {
   readonly method: string;
   readonly path: string;
@@ -159,7 +122,6 @@ interface SessionAccess {
 }
 
 function needsRefresh(exp: number): boolean {
-  // Refresh a minute early so clock skew and slow requests do not meet an expired token.
   return !(exp - 60 > Date.now() / 1000);
 }
 
@@ -184,17 +146,9 @@ export class PickleClient {
     this.profile = { ...IOS_PROFILE, ...options.profile };
     this.deviceId = options.deviceId ?? crypto.randomUUID().toUpperCase();
     this.launchId = options.launchId ?? crypto.randomUUID();
-    // Calling the global fetch as a method of another object throws in browsers and Workers.
     this.fetchImpl = options.fetch ?? ((url, init) => fetch(url, init));
   }
 
-  // ---- Account and session ----
-
-  /**
-   * `POST /api/login-sessions/phone-code`: texts a 6-digit sign-in code to `phone` (E.164, e.g.
-   * `+821012345678`). The code is valid for `expires_in` seconds (600). The app also sends the
-   * SIM's carrier (`lgu` was seen); pass `carrier` to do the same.
-   */
   requestPhoneCode(
     phone: string,
     options: { region?: string; carrier?: string } = {},
@@ -206,11 +160,6 @@ export class PickleClient {
     });
   }
 
-  /**
-   * `POST /api/login-sessions`: trades the texted code for a new login session. Pass its
-   * `login_session_token` to a client as `loginSession.token`. Other login sessions of the
-   * account, such as the phone's, keep working.
-   */
   verifyPhoneCode(pendingId: string, code: string): Promise<LoginSessionIssued> {
     return this.request("POST", "/api/login-sessions", {
       auth: "app",
@@ -234,11 +183,6 @@ export class PickleClient {
     });
   }
 
-  /**
-   * `POST /api/login-sessions/refresh`: trades a refresh token for an access token and the next
-   * refresh token. The sent token is spent; sending it again fails with 401 `session_not_found`.
-   * A client created with `loginSession` calls this itself.
-   */
   refreshLoginSession(loginSessionToken: string): Promise<LoginSessionRefresh> {
     return this.request("POST", "/api/login-sessions/refresh", {
       auth: "app",
@@ -247,10 +191,6 @@ export class PickleClient {
     });
   }
 
-  /**
-   * `POST /api/account/register`. The app calls it on every launch; for an existing account it
-   * returned the account state with `registered: false` every time in the captures.
-   */
   registerAccount(): Promise<RegisterResponse> {
     return this.request("POST", "/api/account/register", {
       headers: {
@@ -261,10 +201,6 @@ export class PickleClient {
     });
   }
 
-  /**
-   * `POST /api/session`: account, plan, credit and character state, plus a LiveKit room token.
-   * The defaults are what the app sent when it did not need a call room (`room_demand: "none"`).
-   */
   startSession(overrides: Partial<SessionRequest> = {}): Promise<SessionResponse> {
     const body: SessionRequest = {
       bgm_library: [],
@@ -286,36 +222,26 @@ export class PickleClient {
     });
   }
 
-  // ---- Rooms and chat ----
-
-  /** `GET /api/sync`: every room with its cursors and unread counts. */
   sync(): Promise<SyncResponse> {
     return this.request("GET", "/api/sync");
   }
 
-  /** `GET /api/rooms/{room}/history`: the latest messages of a room (up to 200), for a first load. */
   getHistory(roomId: string): Promise<HistoryWindow> {
     return this.request("GET", `/api/rooms/${encodeURIComponent(roomId)}/history`);
   }
 
-  /** `GET /api/rooms/{room}/history/delta`: what happened in a room after `afterSeq`. */
   getHistoryDelta(roomId: string, options: { afterSeq: number; limit?: number }): Promise<HistoryDelta> {
     return this.request("GET", `/api/rooms/${encodeURIComponent(roomId)}/history/delta`, {
       query: { after_seq: options.afterSeq, limit: options.limit ?? 500 },
     });
   }
 
-  /**
-   * `GET /api/rooms/{room}/history/page`: up to `limit` messages before `beforeSeq`, with their
-   * reactions and card states. Pass `next_before` as the next `beforeSeq` while `has_more`.
-   */
   getHistoryPage(roomId: string, options: { beforeSeq: number; limit?: number }): Promise<HistoryPage> {
     return this.request("GET", `/api/rooms/${encodeURIComponent(roomId)}/history/page`, {
       query: { limit: options.limit ?? 250, before_seq: options.beforeSeq },
     });
   }
 
-  /** Pages through `getHistoryDelta` from `afterSeq` (default 0) until the server has no more. */
   async *history(roomId: string, options: { afterSeq?: number; limit?: number } = {}): AsyncGenerator<HistoryDelta> {
     let afterSeq = options.afterSeq ?? 0;
     for (;;) {
@@ -326,12 +252,6 @@ export class PickleClient {
     }
   }
 
-  /**
-   * `POST /api/rooms/{room}/messages`. The reply arrives on `events()`: `chat` events carry
-   * `client_msg_id` as the message `id` and as the `target_id` of reactions to it. The app sends
-   * `context` when the message comes from an Explore offer, with the offer's `cta_label` as text.
-   * `replyTo` sends a `reply_to` field inferred from stored history, not a captured send.
-   */
   async sendMessage(
     roomId: string,
     text: string,
@@ -354,19 +274,16 @@ export class PickleClient {
     return { ...response, client_msg_id: clientMsgId };
   }
 
-  /** `PUT /api/rooms/{room}/read`: moves this device's read cursor. */
   markRead(roomId: string, seq: number): Promise<StatusOk> {
     return this.request("PUT", `/api/rooms/${encodeURIComponent(roomId)}/read`, {
       body: { seq, device_id: this.deviceId },
     });
   }
 
-  /** `GET /api/phone-calls/{call_id}`: call state and the transcript collected so far. */
   getPhoneCall(callId: string): Promise<PhoneCallTranscript> {
     return this.request("GET", `/api/phone-calls/${encodeURIComponent(callId)}`);
   }
 
-  /** Sends the captured `end_phone_call` action. Keep `actionId` stable when retrying. */
   endPhoneCall(
     callId: string,
     options: EndPhoneCallOptions = {},
@@ -381,12 +298,6 @@ export class PickleClient {
     });
   }
 
-  /**
-   * `GET /api/events`: the live event stream (chat turns, reactions, room cursors, usage, widgets).
-   * The server opens with its current state. A `retry` event suggests a reconnect delay and
-   * precedes any payload in the same frame. The generator ends when the server closes the stream;
-   * reconnecting is up to the caller.
-   */
   async *events(options: { signal?: AbortSignal } = {}): AsyncGenerator<PickleEvent> {
     const response = await this.send("GET", "/api/events", {
       headers: { Accept: "text/event-stream" },
@@ -407,16 +318,10 @@ export class PickleClient {
         }
       }
     } finally {
-      // Cancelling the reader propagates through the pipe and closes the connection.
       await reader.cancel().catch(() => {});
     }
   }
 
-  /**
-   * `GET /api/attachments/{path}/thumbnail`: a JPEG preview of a photo or PDF a message carries.
-   * `path` is an entry of a history item's `attachments` (`attachments/<date>/<file name>`). The app
-   * sends only the bearer token here, without its identity headers.
-   */
   async getAttachmentThumbnail(path: string): Promise<{ bytes: Uint8Array; contentType: string }> {
     const encoded = path.split("/").map(encodeURIComponent).join("/");
     const response = await this.send("GET", `/api/attachments/${encoded}/thumbnail`, { auth: "token" });
@@ -426,11 +331,6 @@ export class PickleClient {
     };
   }
 
-  /**
-   * `GET /api/attachments/{path}`: the attachment itself, the file as it was sent or as the
-   * character made it. `path` is the one its thumbnail is asked for with, and the app sends the
-   * same headers. The response names the file in `Content-Disposition`.
-   */
   async getAttachment(path: string): Promise<{ bytes: Uint8Array; contentType: string }> {
     const response = await this.getAttachmentResponse(path);
     return {
@@ -439,51 +339,35 @@ export class PickleClient {
     };
   }
 
-  /** Opens the original attachment without buffering its body. The caller consumes or cancels it. */
   getAttachmentResponse(path: string, options: Pick<RequestOptions, "signal"> = {}): Promise<Response> {
     const encoded = path.split("/").map(encodeURIComponent).join("/");
     return this.send("GET", `/api/attachments/${encoded}`, { auth: "token", signal: options.signal });
   }
 
-  // ---- Profile, character and social ----
-
-  /** `GET /api/character`: your character's look, level, energy and jelly. */
   getCharacter(): Promise<Character> {
     return this.request("GET", "/api/character");
   }
 
-  /** `GET /api/profile?region=`: your own profile. */
   getProfile(region = this.profile.deviceRegion): Promise<Profile> {
     return this.request("GET", "/api/profile", { query: { region } });
   }
 
-  /** `GET /api/social/snapshot?scopes=`: friends, requests, blocks, invites and activity. */
   getSocialSnapshot<S extends SocialScope = (typeof ALL_SOCIAL_SCOPES)[number]>(
     scopes: readonly S[] = ALL_SOCIAL_SCOPES as unknown as S[],
   ): Promise<SocialSnapshot<S>> {
     return this.request("GET", "/api/social/snapshot", { query: { scopes: scopes.join(",") } });
   }
 
-  /**
-   * `GET /api/screens/{kind}`: data for a server-driven screen. `handoffs` (tasks and phone calls
-   * the character ran), `extra-conversations`, `roulette-promo`, `message-search` (see
-   * `searchMessages`) and `explore-sections` (see `getExploreSections`) were present in traffic.
-   */
   getScreen<K extends keyof KnownScreens>(kind: K): Promise<KnownScreens[K]>;
   getScreen(kind: string, query?: RequestOptions["query"]): Promise<unknown>;
   getScreen(kind: string, query?: RequestOptions["query"]): Promise<unknown> {
     return this.request("GET", `/api/screens/${encodeURIComponent(kind)}`, { query });
   }
 
-  /**
-   * `GET /api/screens/message-search?query=`: messages containing `query`, newest first, at most
-   * 30. Each result is a snippet split into matching and non-matching runs.
-   */
   searchMessages(query: string): Promise<MessageSearchScreen> {
     return this.request("GET", "/api/screens/message-search", { query: { query } });
   }
 
-  /** `GET /api/screens/handoff?name=`: one task's plan and progress log. Omitted lists default to `[]`. */
   async getHandoff(name: string): Promise<HandoffScreen> {
     const screen = await this.request<HandoffScreen>("GET", "/api/screens/handoff", { query: { name } });
     if (screen !== null && typeof screen === "object" && !Array.isArray(screen)) {
@@ -494,41 +378,24 @@ export class PickleClient {
     return screen;
   }
 
-  // ---- Explore ----
-
-  /**
-   * `GET /api/screens/explore-sections`: the Explore screen, things the character offers to do,
-   * in sections and as one ranked list.
-   */
   getExploreSections(): Promise<ExploreSectionsScreen> {
     return this.request("GET", "/api/screens/explore-sections");
   }
 
-  /** `POST /api/offers/impressions`: reports which offers were shown. Answered with `{}`. */
   reportOfferImpressions(offerIds: string[]): Promise<Record<string, never>> {
     return this.request("POST", "/api/offers/impressions", { body: { offer_ids: offerIds } });
   }
 
-  // ---- Device ----
-
-  /** `PUT /api/device/permissions`: reports which device data sources the app may read. */
   reportPermissions(snapshots: PermissionSnapshot[]): Promise<StatusOk> {
     return this.request("PUT", "/api/device/permissions", {
       body: { device_id: this.deviceId, snapshots },
     });
   }
 
-  /**
-   * `POST /api/device/location/token`. Fails with 409 `location_disabled` while location sharing
-   * is off; the success shape was not present in traffic.
-   */
   requestLocationToken(): Promise<Record<string, unknown>> {
     return this.request("POST", "/api/device/location/token", { body: { device_id: this.deviceId } });
   }
 
-  // ---- UI definitions ----
-
-  /** `GET /api/ui-definitions`: the server-driven UI bundle. Needs no token. */
   getUiDefinitions(): Promise<UiDefinitions> {
     return this.request("GET", "/api/ui-definitions", {
       auth: "none",
@@ -536,56 +403,40 @@ export class PickleClient {
     });
   }
 
-  // ---- Secure (enclave credential protocol, read side) ----
-  //
-  // The app runs the protocol in `secure_program.source` of the UI definitions: it verifies the
-  // Nitro attestation of each node and the signed log heads. These calls return the raw material.
-
-  /** `GET /api/secure/account`: the id of the account's master key. */
   getSecureAccount(): Promise<SecureAccount> {
     return this.request("GET", "/api/secure/account");
   }
 
-  /** `GET /api/secure/nodes?nonce=`: live enclave nodes with attestation documents bound to `nonce`. */
   getEnclaveNodes(nonce = randomNonce()): Promise<{ nodes: EnclaveNode[] }> {
     return this.request("GET", "/api/secure/nodes", { query: { nonce } });
   }
 
-  /** `POST /api/secure/nodes/{node}/status`: the node's signed log head, bound to `nonce`. */
   getNodeStatus(node: string, nonce = randomNonce()): Promise<{ head: SignedStatement }> {
     return this.request("POST", `/api/secure/nodes/${encodeURIComponent(node)}/status`, { body: { nonce } });
   }
 
-  /** `GET /api/secure/log/nodes`: every node that ever held a log for this account. */
   getLogNodes(): Promise<{ nodes: LogNodeSummary[] }> {
     return this.request("GET", "/api/secure/log/nodes");
   }
 
-  /** `POST /api/secure/log/store/listings`: presigned S3 listing URLs for the credential log. */
   getLogStoreListings(request: LogStoreListingsRequest): Promise<LogStoreListings> {
     return this.request("POST", "/api/secure/log/store/listings", { body: request });
   }
 
-  /** `GET /api/secure/ledger`: the node ledger, sealed with a key only devices hold. */
   getSharedLedger(): Promise<SharedLedger> {
     return this.request("GET", "/api/secure/ledger");
   }
 
-  /** `GET /api/secure/transfers`: pending master-key transfers between devices. */
   getTransfers(): Promise<{ transfers: unknown[] }> {
     return this.request("GET", "/api/secure/transfers");
   }
 
-  // ---- Transport ----
-
-  /** Calls any endpoint and parses the JSON response. An empty body yields `{}`. */
   async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
     const response = await this.send(method, path, options);
     const text = await response.text();
     return (text === "" ? {} : JSON.parse(text)) as T;
   }
 
-  /** Calls any endpoint and returns the raw response. Throws `PickleApiError` unless it is 2xx. */
   async send(method: string, path: string, options: RequestOptions = {}): Promise<Response> {
     const headers: Record<string, string> = {
       Accept: "*/*",
@@ -644,7 +495,6 @@ export class PickleClient {
       return await execute(access.token);
     } catch (error) {
       if (!(error instanceof PickleApiError && error.status === 401 && error.detail === "token_expired")) throw error;
-      // A late 401 must not discard a rotation completed by another request.
       if (this.sessionAccess === access) this.sessionAccess = undefined;
       signal?.throwIfAborted();
       return execute((await this.getSessionAccess(loginSession)).token);
@@ -663,8 +513,6 @@ export class PickleClient {
   private getSessionAccess(session: NonNullable<Credentials["loginSession"]>): Promise<SessionAccess> {
     if (this.sessionRotation) return this.sessionRotation;
     if (this.sessionAccess && !needsRefresh(this.sessionAccess.exp)) return Promise.resolve(this.sessionAccess);
-    // Publish the promise before invoking onRotate, and do not pass a single request's abort signal
-    // to an exchange that may spend the token for the whole client.
     this.sessionRotation = Promise.resolve()
       .then(() => this.rotateSession(session))
       .finally(() => { this.sessionRotation = undefined; });
@@ -704,10 +552,6 @@ export class PickleClient {
   }
 }
 
-/**
- * `a=1&b=2`, without the leading `?`. The app leaves commas unescaped (`scopes=a,b`); everything
- * else is percent-encoded.
- */
 function queryString(query: RequestOptions["query"]): string {
   const pairs = query instanceof URLSearchParams ? [...query] : Object.entries(query ?? {});
   return pairs
@@ -716,26 +560,21 @@ function queryString(query: RequestOptions["query"]): string {
     .join("&");
 }
 
-/** 32 random bytes in unpadded base64url, the nonce format the app uses. */
 export function randomNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** Reads the claims of a bearer token without verifying it, e.g. to see when it expires. */
 export function decodeAccessToken(token: string): {
   sub: string;
   sid: string;
   iat: number;
-  /** Access token expiry, Unix seconds (5 minutes after `iat`). */
   exp: number;
-  /** Session expiry, Unix seconds (7 days after `iat`). */
   sexp: number;
   [claim: string]: unknown;
 } {
   const payload = token.replace(/^Bearer\s+/i, "").split(".")[1];
   if (!payload) throw new Error("not a JWT");
-  // atob yields one character per byte; the claims are UTF-8 and must be decoded as such.
   const bytes = Uint8Array.from(atob(payload.replace(/-/g, "+").replace(/_/g, "/")), (byte) => byte.charCodeAt(0));
   return JSON.parse(new TextDecoder().decode(bytes));
 }
