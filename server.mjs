@@ -167,6 +167,7 @@ const MUSE = 'muse'; let museSeen = 0
 const museMachine = () => ({ id: MUSE, label: '뮤즈', error: null, sessions: !museSeen && !profiles().muse ? [] : [{ name: '뮤즈 - ' + (profiles().muse?.name || '뮤즈'), status: Date.now() - museSeen < 35000 ? 'idle' : 'resting', program: true }] })
 // 어사이드(12-01 유건 「오케이 어사이드까지 붙여줘.」): Aside 브라우저의 대화(세션)마다 참가자 하나. 어사이드 다리(aside-bridge.mjs)가 세션 목록을 올리고 aside mcp의 exec로 이어서 말한다
 const ASIDE = 'aside'; let asideSeen = 0, asideList = []
+let pickleLogin = null   // 설정 패널의 피클 로그인 진행(문자 받기 → 코드 확인). 값은 메모리에만
 const asideMachine = () => ({ id: ASIDE, label: '어사이드', error: null, sessions: Date.now() - asideSeen < 60000 ? [{ id: 'new', title: '새 대화' }, ...asideList].map((x) => ({ name: 'Aside - ' + x.title, sessionId: x.id, status: x.status === 'running' ? 'working' : 'idle', program: true })) : [] })
 const PROGRAMS = new Set([PICKLE, MUSE, ASIDE])
 // 피클·뮤즈의 이름과 아바타(12-01 유건 「해당 앱에서 현재 설정한 아바타와 이름으로 자동 적용」): 다리가 앱에서 읽어 올려 주고, 화면이 그걸 쓴다
@@ -221,6 +222,30 @@ http.createServer(async (q, s) => {
       if (body.b64) { const b = Buffer.from(String(body.b64), 'base64'); if (b.length && b.length < 700 * 1024) { avatar = createHash('sha256').update(b).digest('hex').slice(0, 24) + (body.ext === 'png' ? '.png' : '.jpg'); fs.writeFileSync(path.join(MEDIA, avatar), b, { mode: 0o600 }) } }
       pr[seg[1]] = { name, avatar, at: Date.now() }; fs.writeFileSync(PROF + '.tmp', JSON.stringify(pr), { mode: 0o600 }); fs.renameSync(PROF + '.tmp', PROF)
       return send({ ok: true, avatar })
+    }
+    if (seg[1] === 'setup' && isOwner) { // 설정 패널(12-01 유건 「패널에서 클릭 몇 번으로 설정과 연결」): 방 주인 화면만. 터미널 aigit setup·connect와 같은 함수
+      const S = await import('./setup.mjs'), name = String(body.name || '')
+      try {
+        if (q.method === 'GET' && !seg[2]) return send(await S.statusData())
+        if (q.method === 'POST' && seg[2] === 'autostart') return send({ ok: true, msg: await S.setup({ inServer: true }) })
+        if (q.method === 'POST' && seg[2] === 'connect') return send({ ok: true, msg: await S.connect(name, { inServer: true }) })
+        if (q.method === 'POST' && seg[2] === 'disconnect') return send({ ok: true, msg: S.disconnect(name) })
+        if (q.method === 'POST' && seg[2] === 'pickle' && seg[3] === 'code') { // 피클 로그인 1: 휴대폰 번호로 문자 받기(번호·코드는 기록에 남기지 않음)
+          const { PickleClient } = await import('./vendor/openpickle/src/index.ts')
+          const d = String(body.phone || '').replace(/[^0-9+]/g, ''); if (d.length < 8) throw bad('휴대폰 번호를 확인해 주세요')
+          const phone = d.startsWith('+') ? d : d.startsWith('0') ? '+82' + d.slice(1) : '+' + d
+          const r = await new PickleClient().requestPhoneCode(phone, { region: 'KR' }); pickleLogin = { id: r.pending_id, at: Date.now() }
+          return send({ ok: true })
+        }
+        if (q.method === 'POST' && seg[2] === 'pickle' && seg[3] === 'verify') { // 피클 로그인 2: 문자 코드 확인 → 다리 전용 세션 저장 → 연결
+          if (!pickleLogin || Date.now() - pickleLogin.at > 10 * 60e3) throw bad('문자를 다시 받아 주세요')
+          const { PickleClient } = await import('./vendor/openpickle/src/index.ts')
+          const t = await new PickleClient().verifyPhoneCode(pickleLogin.id, String(body.code || '').replace(/\D/g, '')); pickleLogin = null
+          const f = path.join(HOME, 'pickle-session.json'); fs.writeFileSync(f + '.tmp', JSON.stringify({ login_session_token: t.login_session_token }), { mode: 0o600 }); fs.renameSync(f + '.tmp', f)
+          return send({ ok: true, msg: await S.connect('pickle', { inServer: true }) })
+        }
+      } catch (e) { if (e.c) throw e; throw bad(String(e.message || e).slice(0, 400)) }
+      throw bad('없는 설정 주소', 404)
     }
     if (seg[1] === ASIDE && isOwner) { // 어사이드 다리: 세션 목록을 올리고(POST), 맡을 자리를 받아 간다
       asideSeen = Date.now()
@@ -402,7 +427,7 @@ http.createServer(async (q, s) => {
     }
     throw bad('없는 동작', 404)
   } catch (e) { send({ error: e.message }, e.c || 400) }
-}).on('error', (e) => { console.error(e.message); process.exit(1) }).listen(PORT, '127.0.0.1', () => { if (readTok() !== OWNER) { fs.writeFileSync(TF + '.tmp', OWNER, { mode: 0o600 }); fs.renameSync(TF + '.tmp', TF) } for (const r of rooms.values()) if (r.status !== 'done') prepare(r); console.log(new Date().toISOString(), '에이전트톡', PORT); refreshPeers()
+}).on('error', (e) => { console.error(e.message); process.exit(e.code === 'EADDRINUSE' ? 0 : 1) }).listen(PORT, '127.0.0.1', () => { if (readTok() !== OWNER) { fs.writeFileSync(TF + '.tmp', OWNER, { mode: 0o600 }); fs.renameSync(TF + '.tmp', TF) } for (const r of rooms.values()) if (r.status !== 'done') prepare(r); console.log(new Date().toISOString(), '에이전트톡', PORT); refreshPeers()
   if (CFG.office?.enabled !== false && !process.env.AGENTTALK_NO_OFFICE) office = startOfficeSync({ cfg: CFG.office || {}, rooms: () => [...rooms.values()].sort((a, b) => b.createdAt - a.createdAt), peers: () => Promise.all(machines.map(peersOf)), desk: () => desks.size > 0 || Date.now() - deskSeen < 35000,
     exec: async (p, body) => { const x = await fetch(`http://127.0.0.1:${PORT}${p}`, { method: 'POST', headers: { 'x-agenttalk': OWNER, 'content-type': 'application/json' }, body: JSON.stringify(body) }); const j = await x.json().catch(() => ({})); if (!x.ok) throw new Error(j.error || `HTTP ${x.status}`); return j } }) })
 for (const g of ['SIGTERM', 'SIGINT']) process.on(g, () => { office?.stop(); for (const c of tunnels.values()) c.kill(); process.exit(0) })

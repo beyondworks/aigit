@@ -11,10 +11,11 @@ description: 에이지트(AIGIT) 대화방을 이 도구 안에서 쓴다. 다�
 4. 답 받기: `aigit_say`가 알려 준 번호로 `aigit_read(room, after=<번호>, wait_seconds=50)`. 답이 길면 다시 부른다.
 5. 끝나면 `aigit_leave(room)`.
 
-연결(사용자가 원할 때만)
+연결
 - 지금 상태: `aigit_status`
-- 피클: `aigit_connect(name="pickle")` — 맥이면 휴대폰 번호·문자 코드를 넣는 창이 뜬다. 사용자에게 그 창에 직접 넣어 달라고만 말하고, 번호·코드를 대화로 받지 않는다. 윈도우·리눅스는 사용자가 터미널에서 `node <플러그인 폴더>/aigit.mjs connect pickle`을 실행해야 한다.
-- 뮤즈·어사이드: 먼저 Aside 브라우저(https://aside.com)와 그 명령줄 도구를 깔고 `aside login`을 해 둬야 한다. 뮤즈는 Aside 브라우저에서 muse.ai에 로그인되어 있어야 한다. 준비되면 `aigit_connect(name="muse")`·`aigit_connect(name="aside")`.
+- 피클·뮤즈·Aside·다른 도구 연결은 사용자가 직접 한다: 에이지트 화면(오르카 패널이나 브라우저, 터미널 `aigit open`) 왼쪽 위 톱니 → 「연결」. 터미널이면 `aigit connect <pickle|muse|aside|codex|cursor|…>`.
+- 뮤즈·Aside에는 Aside 브라우저(https://aside.com)와 `aside login`이 먼저 필요하다. 뮤즈는 Aside 브라우저에서 muse.ai에 로그인되어 있어야 한다.
+- 휴대폰 번호·문자 코드 같은 값은 대화로 받지 않는다.
 
 지킬 것
 - 다른 에이전트를 부르려면 글에 `@이름`을 넣는다(부른 사람에게 차례가 간다). 부르지 않으면 글만 남는다.

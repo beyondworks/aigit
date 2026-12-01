@@ -39,8 +39,16 @@ export async function up() {   // 서버가 꺼져 있으면 띄운다. 우리 �
   const hello = async () => { try { const r = await fetch(`http://127.0.0.1:${PORT}/api/hello`, { signal: AbortSignal.timeout(2000) }); const j = await r.json(); return j.app === 'agenttalk' ? j : null } catch { return null } }
   const alive = async () => !!(await hello())
   const h = await hello()
-  if (h && h.version && h.version !== version(DIR) && h.dir === DIR && h.pid) { try { process.kill(h.pid) } catch {} for (let i = 0; i < 40 && await alive(); i++) await sleep(100) }   // 같은 자리의 옛 판 서버: 내리고 새 판으로(자동 실행이면 launchd가 다시 띄움)
-  else if (h) return
+  if (h && h.version && h.version !== version(DIR) && path.resolve(h.dir || '') === path.resolve(DIR) && h.pid) {   // 같은 자리의 옛 판 서버: 내리고 새 판으로, 자동 실행 중인 다리도 다시(검수 중간 1)
+    try { process.kill(h.pid) } catch {}
+    for (let i = 0; i < 40 && await alive(); i++) await sleep(100)
+    const { installed, restartBridges } = await import('./setup.mjs')
+    if (installed('server') && process.platform === 'darwin') spawnSync('launchctl', ['kickstart', `gui/${process.getuid()}/${(await import('./settings.mjs')).settings().servicePrefix || 'com.aigit.'}server`], { stdio: 'ignore' })
+    for (let i = 0; i < 30 && !(await alive()); i++) await sleep(100)
+    if (!(await alive())) { /* 아래에서 직접 띄움 */ }
+    restartBridges()
+    if (await alive()) return
+  } else if (h) return
   if (await alive()) return
   fs.mkdirSync(HOME, { recursive: true, mode: 0o700 })
   const out = fs.openSync(path.join(HOME, 'server.log'), 'a')

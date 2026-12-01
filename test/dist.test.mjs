@@ -48,3 +48,19 @@ test('세션 목록(peers.mjs): 모양이 peers.py와 같다', () => {
   const l = JSON.parse(node("import { localPeers } from './peers.mjs'; console.log(JSON.stringify(localPeers()))", {}).stdout)
   assert.ok(Array.isArray(l)); for (const x of l) { assert.ok('name' in x && 'status' in x && 'appId' in x && 'sessionId' in x) }
 })
+
+test('검수 높음 1: 설정에 자리(app)를 정한 PC는 판이 달라도 복사·삭제하지 않는다', () => {
+  const H = tmp(), dev = tmp(); fs.mkdirSync(path.join(dev, '.git')); fs.writeFileSync(path.join(dev, 'package.json'), '{"version":"0.0.1"}'); fs.writeFileSync(path.join(dev, 'keep.txt'), 'x')
+  fs.writeFileSync(path.join(H, 'config.json'), JSON.stringify({ app: dev }))
+  const r = JSON.parse(node("import { ensureApp } from './app.mjs'; console.log(JSON.stringify(ensureApp()))", { AGENTTALK_HOME: H }).stdout)
+  assert.equal(r.changed, false); assert.equal(r.dir, dev); assert.ok(fs.existsSync(path.join(dev, '.git'))); assert.ok(fs.existsSync(path.join(dev, 'keep.txt')))
+})
+
+test('검수 높음 2: 읽지 못하는 설정 파일(주석·끝 쉼표)은 건드리지 않는다', () => {
+  const HOME = tmp(); fs.mkdirSync(path.join(HOME, '.cursor')); const f = path.join(HOME, '.cursor/mcp.json'), raw = '{\n  // my servers\n  "mcpServers": { "other": { "command": "x" }, }\n}'
+  fs.writeFileSync(f, raw)
+  const env = { HOME, AGENTTALK_HOME: path.join(HOME, '.agenttalk'), AGENTTALK_PORT: '48977' }
+  fs.mkdirSync(env.AGENTTALK_HOME); fs.writeFileSync(path.join(env.AGENTTALK_HOME, 'config.json'), JSON.stringify({ app: D }))
+  const r = node(`import { disconnect } from './setup.mjs'; try { await (await import('./setup.mjs')).connect('cursor', { inServer: true }) } catch (e) { console.log('ERR', e.message) }`, { ...env })
+  assert.match(r.stdout, /ERR .*읽지 못해 건드리지 않았습니다/); assert.equal(fs.readFileSync(f, 'utf8'), raw)
+})
