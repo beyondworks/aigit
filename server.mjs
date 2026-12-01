@@ -80,7 +80,7 @@ async function peerList() { // PC별로: 이 PC = Claude 세션 + 오르카 + �
   const [base, orca] = await Promise.all([peerCache.list ? Promise.resolve(peerCache.list) : refreshPeers(), orcaSessions()])
   if (Date.now() - peerCache.at > 12000) refreshPeers()
   const l = base.map((m) => ({ ...m, sessions: [...m.sessions] }))
-  l[0].sessions = [...orca, ...l[0].sessions, ...pickleMachine().sessions.map((x) => ({ ...x, key: 'pickle:' + x.name, mux: '피클', harness: 'pickle', machine: PICKLE })), ...museMachine().sessions.map((x) => ({ ...x, key: 'muse:' + x.name, mux: '뮤즈', harness: 'muse', machine: MUSE })), ...asideMachine().sessions.map((x) => ({ ...x, key: 'aside:' + x.sessionId, mux: '어사이드', harness: 'aside', machine: ASIDE }))]
+  l[0].sessions = [...orca, ...l[0].sessions, ...pickleMachine().sessions.map((x) => ({ ...x, key: 'pickle:' + x.name, mux: '피클', harness: 'pickle', machine: PICKLE })), ...museMachine().sessions.map((x) => ({ ...x, key: 'muse:' + x.name, mux: '뮤즈', harness: 'muse', machine: MUSE })), ...asideMachine().sessions.map((x) => ({ ...x, key: 'aside:' + x.sessionId, mux: '어사이드', harness: 'aside', machine: ASIDE })), ...dotsMachine().sessions.map((x) => ({ ...x, key: 'dots:' + x.name, mux: 'Dots', harness: 'dots', machine: DOTS }))]
   return l
 }
 const tunnels = new Map(), tried = new Map()
@@ -167,9 +167,13 @@ const MUSE = 'muse'; let museSeen = 0
 const museMachine = () => ({ id: MUSE, label: '뮤즈', error: null, sessions: !museSeen && !profiles().muse ? [] : [{ name: '뮤즈 - ' + (profiles().muse?.name || '뮤즈'), status: Date.now() - museSeen < 35000 ? 'idle' : 'resting', program: true }] })
 // 어사이드: Aside 브라우저의 대화(세션)마다 참가자 하나. 어사이드 다리(aside-bridge.mjs)가 세션 목록을 올리고 aside mcp의 exec로 이어서 말한다
 const ASIDE = 'aside'; let asideSeen = 0, asideList = []
-let pickleLogin = null   // 설정 패널의 피클 로그인 진행(문자 받기 → 코드 확인). 값은 메모리에만
+let pickleLogin = null, dotsPending = null   // 설정 패널의 피클 로그인 진행(문자 받기 → 코드 확인). 값은 메모리에만
 const asideMachine = () => ({ id: ASIDE, label: '어사이드', error: null, sessions: Date.now() - asideSeen < 60000 ? [{ id: 'new', title: '새 대화' }, ...asideList].map((x) => ({ name: 'Aside - ' + x.title, sessionId: x.id, status: x.status === 'running' ? 'working' : 'idle', program: true })) : [] })
-const PROGRAMS = new Set([PICKLE, MUSE, ASIDE])
+// ChatGPT 닷츠(12-02): 닷츠는 바깥 프로그램용 API가 없어서, 사용자의 슬랙 DM으로 닷과 주고받는다(닷츠 다리 dots-bridge.mjs). 연결 정보 ~/.agenttalk/dots.json(0600)
+const DOTS = 'dots'; let dotsSeen = 0
+const dotsCfg = () => { try { return JSON.parse(fs.readFileSync(path.join(HOME, 'dots.json'), 'utf8')) } catch { return null } }
+const dotsMachine = () => { const c = dotsCfg(); return { id: DOTS, label: 'Dots', error: null, sessions: c?.channel ? [{ name: 'Dots - ' + (c.name || 'Dot'), status: Date.now() - dotsSeen < 35000 ? 'idle' : 'resting', program: true }] : [] } }
+const PROGRAMS = new Set([PICKLE, MUSE, ASIDE, DOTS])
 // 피클·뮤즈의 이름과 아바타: 다리가 앱에서 읽어 올려 주고, 화면이 그걸 쓴다
 const PROF = path.join(HOME, 'profiles.json')
 const profiles = () => { try { return JSON.parse(fs.readFileSync(PROF, 'utf8')) } catch { return {} } }
@@ -230,6 +234,18 @@ http.createServer(async (q, s) => {
         if (q.method === 'POST' && seg[2] === 'autostart') return send({ ok: true, msg: await S.setup({ inServer: true }) })
         if (q.method === 'POST' && seg[2] === 'connect') return send({ ok: true, msg: await S.connect(name, { inServer: true }) })
         if (q.method === 'POST' && seg[2] === 'disconnect') return send({ ok: true, msg: S.disconnect(name) })
+        if (q.method === 'POST' && seg[2] === 'dots' && seg[3] === 'token') { // 닷츠 1: 슬랙 사용자 토큰 확인 → 앱(봇)과의 DM 목록. 토큰은 메모리에만 두고, 고르면 0600 파일로
+          const { slackDms } = await import('./dots-bridge.mjs'); const token = String(body.token || '').trim()
+          if (!/^xox[pb]-/.test(token)) throw bad('슬랙 토큰(xoxp-…)을 넣어 주세요')
+          const list = await slackDms(token); dotsPending = { token, at: Date.now() }
+          return send({ ok: true, dms: list })
+        }
+        if (q.method === 'POST' && seg[2] === 'dots' && seg[3] === 'pick') { // 닷츠 2: 닷의 DM을 고르면 저장하고 다리를 켬
+          if (!dotsPending || Date.now() - dotsPending.at > 10 * 60e3) throw bad('토큰을 다시 넣어 주세요')
+          const channel = String(body.channel || ''); if (!/^D[A-Z0-9]{6,}$/.test(channel)) throw bad('DM을 골라 주세요')
+          const f = path.join(HOME, 'dots.json'); fs.writeFileSync(f + '.tmp', JSON.stringify({ token: dotsPending.token, channel, name: String(body.name || 'Dot').slice(0, 40) }), { mode: 0o600 }); fs.renameSync(f + '.tmp', f); dotsPending = null
+          return send({ ok: true, msg: await S.connect('dots', { inServer: true }) })
+        }
         if (q.method === 'POST' && seg[2] === 'pickle' && seg[3] === 'code') { // 피클 로그인 1: 휴대폰 번호로 문자 받기(번호·코드는 기록에 남기지 않음)
           const { PickleClient } = await import('./vendor/openpickle/src/index.ts')
           const d = String(body.phone || '').replace(/[^0-9+]/g, ''); if (d.length < 8) throw bad('휴대폰 번호를 확인해 주세요')
@@ -246,6 +262,10 @@ http.createServer(async (q, s) => {
         }
       } catch (e) { if (e.c) throw e; throw bad(String(e.message || e).slice(0, 400)) }
       throw bad('없는 설정 주소', 404)
+    }
+    if (seg[1] === DOTS && isOwner) { // 닷츠 다리: 맡을 자리
+      dotsSeen = Date.now()
+      return send({ seats: [...rooms.values()].filter((r) => r.ready && r.status !== 'done').flatMap((r) => r.people.filter((p) => p.machine === DOTS && ['invited', 'joined'].includes(p.state)).map((p) => ({ room: r.id, pid: p.id, name: p.name, topic: r.title || r.topic, code: `${PORT}.${r.id}.${p.token}` }))) })
     }
     if (seg[1] === ASIDE && isOwner) { // 어사이드 다리: 세션 목록을 올리고(POST), 맡을 자리를 받아 간다
       asideSeen = Date.now()
@@ -306,7 +326,7 @@ http.createServer(async (q, s) => {
           const name = toolName(w.name, picked)
           if (!picked.some((y) => y.key === 'tool:' + name)) picked.push({ key: 'tool:' + name, name, machine: 'tool', sessionId: null, appId: null, bridge: null, orca: null, harness: String(w.harness || 'tool').slice(0, 20), mux: '플러그인' }); continue }
           const x = all.find((y) => y.machine === w.machine && y.key === w.key); if (!x) throw bad('보관했거나 없는 세션입니다')
-          if (![ 'local', ORCA, PICKLE, MUSE, ASIDE ].includes(x.machine) && !x.bridgeSessionId) throw bad(`${x.name}: 원격 제어가 꺼져 있어 초대가 닿지 않습니다`)
+          if (![ 'local', ORCA, PICKLE, MUSE, ASIDE, DOTS ].includes(x.machine) && !x.bridgeSessionId) throw bad(`${x.name}: 원격 제어가 꺼져 있어 초대가 닿지 않습니다`)
           if (!picked.some((y) => y.machine === x.machine && y.key === x.key)) picked.push({ key: x.key, name: x.name, machine: x.machine, sessionId: x.sessionId || null, appId: x.machine === 'local' ? x.appId || null : null, bridge: x.machine === 'local' ? null : x.bridgeSessionId || null, orca: x.orca || null, harness: x.harness, mux: x.mux })
         }
         for (const x of picked) if (x.machine === 'tool') toolName(x.name, picked)   // 뒤에 온 크루 이름과도 겹치지 않게
@@ -364,7 +384,7 @@ http.createServer(async (q, s) => {
       for (const w of want) {
         if (w.machine === 'tool') { const name = toolName(w.name, r.people); const p = R.chatAdd(r, { key: 'tool:' + name, name, machine: 'tool', harness: String(w.harness || 'tool').slice(0, 20), mux: '플러그인' }); if (p) added.push(p); continue }
         const x = all.find((y) => y.machine === w.machine && y.key === w.key); if (!x) throw bad('보관했거나 없는 세션입니다')
-        if (![ 'local', ORCA, PICKLE, MUSE, ASIDE ].includes(x.machine) && !x.bridgeSessionId) throw bad(`${x.name}: 원격 제어가 꺼져 있어 초대가 닿지 않습니다`)
+        if (![ 'local', ORCA, PICKLE, MUSE, ASIDE, DOTS ].includes(x.machine) && !x.bridgeSessionId) throw bad(`${x.name}: 원격 제어가 꺼져 있어 초대가 닿지 않습니다`)
         const p = R.chatAdd(r, { key: x.key, name: x.name, machine: x.machine, sessionId: x.sessionId || null, appId: x.machine === 'local' ? x.appId || null : null, bridge: x.machine === 'local' ? null : x.bridgeSessionId || null, orca: x.orca || null, harness: x.harness, mux: x.mux })
         if (p) added.push(p)
       }

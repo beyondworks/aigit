@@ -64,3 +64,10 @@ test('검수 높음 2: 읽지 못하는 설정 파일(주석·끝 쉼표)은 건
   const r = node(`import { disconnect } from './setup.mjs'; try { await (await import('./setup.mjs')).connect('cursor', { inServer: true }) } catch (e) { console.log('ERR', e.message) }`, { ...env })
   assert.match(r.stdout, /ERR .*읽지 못해 건드리지 않았습니다/); assert.equal(fs.readFileSync(f, 'utf8'), raw)
 })
+
+test('@all·@모두는 방의 모든 참가자를 부르고, 메일 주소는 부르지 않는다', async () => {
+  const R = await import('../room.mjs')
+  const r = { people: [{ id: 'a', name: '카맥 - 코어', state: 'joined' }, { id: 'b', name: '케이시 - 크리에이터', state: 'joined' }] }
+  assert.deepEqual(R.called(r, '@all 의견 줘').sort(), ['a', 'b']); assert.deepEqual(R.called(r, '@모두 봐줘').sort(), ['a', 'b'])
+  assert.deepEqual(R.called(r, 'me@all.com 보내'), []); assert.deepEqual(R.called(r, '@케이시 확인'), ['b'])
+})

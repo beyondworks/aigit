@@ -1,6 +1,6 @@
 // 에이지트 설치·연결(12-01 배포판). 터미널 명령(aigit setup …)과 화면(설정 패널, 서버의 /api/setup)이 같은 함수를 쓴다.
 //   aigit setup               서버를 로그인할 때 자동으로 뜨게 등록하고 지금 띄운다(설정 파일이 없으면 만든다)
-//   aigit connect <이름>       muse | aside | pickle — 준비물을 확인하고(로그인 등) 그 다리를 자동 실행에 등록한다
+//   aigit connect <이름>       muse | aside | pickle | dots — 준비물을 확인하고(로그인 등) 그 다리를 자동 실행에 등록한다
 //                             codex | antigravity | gemini | cursor | kimi — 그 도구에 에이지트 MCP를 붙인다
 //   aigit disconnect <이름>    그 다리·도구만 뺀다(기록·로그인은 남긴다)
 //   aigit status              서버·다리·도구·준비물 상태
@@ -20,6 +20,7 @@ export const SERVICES = {
   muse: { file: 'muse-bridge.mjs', args: ['run'], label: '뮤즈' },
   aside: { file: 'aside-bridge.mjs', args: ['run'], label: 'Aside' },
   pickle: { file: 'pickle-bridge.mjs', args: ['run'], label: '피클' },
+  dots: { file: 'dots-bridge.mjs', args: ['run'], label: 'Dots' },
 }
 const prefix = () => settings().servicePrefix || 'com.aigit.'   // 서비스 이름 앞부분(만든 사람 PC는 옛 이름 com.lean.agenttalk- 를 설정으로 씀)
 const label = (k) => prefix() + (k === 'server' ? 'server' : k + '-bridge')
@@ -46,6 +47,7 @@ export function asideState() {
   return { ok: true, bin }
 }
 export const pickleLogged = () => fs.existsSync(path.join(HOME, 'pickle-session.json'))
+export const dotsReady = () => { try { return !!JSON.parse(fs.readFileSync(path.join(HOME, 'dots.json'), 'utf8')).channel } catch { return false } }
 
 // ---- 자동 실행 등록 ----
 const envPath = () => [...new Set([path.dirname(NODE), asideState().bin ? path.dirname(asideState().bin) : '', ...(WIN ? [] : [path.join(os.homedir(), '.local/bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'])].filter((d) => d && d !== '.'))].join(path.delimiter)   // 검수 낮음 1: 현재 폴더(.)는 넣지 않음
@@ -109,7 +111,7 @@ const serverUp = async () => !!(await hello())
 async function waitServer() { for (let i = 0; i < 60; i++) { if (await serverUp()) return true; await new Promise((k) => setTimeout(k, 250)) } return false }
 // 새 판으로 바뀐 뒤 자동 실행 중인 다리를 다시 띄운다(검수 중간 1: 다리는 옛 코드로 계속 돎)
 export function restartBridges() {
-  for (const k of ['muse', 'aside', 'pickle']) {
+  for (const k of ['muse', 'aside', 'pickle', 'dots']) {
     if (!installed(k)) continue
     if (MAC) spawnSync('launchctl', ['kickstart', '-k', `gui/${process.getuid()}/${label(k)}`], { stdio: 'ignore' })
     else if (WIN) { remove(k, { keepFile: true }); spawnSync('wscript', [vbsPath(k)], { stdio: 'ignore', windowsHide: true }) }
@@ -184,6 +186,7 @@ export async function connect(k, { inServer = false, interactive = false } = {})
   if (!SERVICES[k] || k === 'server') throw new Error(`연결할 수 있는 것: muse, aside, pickle, ${Object.keys(TOOLS).join(', ')}`)
   const pre = installed('server') ? '' : await setup({ inServer })
   if (k === 'muse' || k === 'aside') { const a = asideState(); if (!a.ok) throw new Error(a.why) }
+  if (k === 'dots' && !dotsReady()) throw new Error('설정 화면의 Dots에서 슬랙 토큰을 넣고 닷과의 DM을 먼저 골라 주세요.')
   if (k === 'pickle') {
     if (!nodeOk()) throw new Error(`피클 연결에는 Node 22.18 이상이 필요합니다(지금 ${process.versions.node}).`)
     if (!pickleLogged()) {
@@ -204,8 +207,8 @@ export async function statusData() {
   const a = asideState(), h = await hello()
   return {
     server: { up: !!h, autostart: installed('server'), dir: DIR, version: h?.version || null },
-    agents: Object.fromEntries(['pickle', 'muse', 'aside'].map((k) => [k, { label: SERVICES[k].label, connected: installed(k), running: running(k),
-      ready: k === 'pickle' ? pickleLogged() : a.ok, need: k === 'pickle' ? (nodeOk() ? (pickleLogged() ? null : 'login') : 'node') : (a.ok ? null : a.need), why: k === 'pickle' ? (nodeOk() ? null : `Node 22.18 이상 필요(지금 ${process.versions.node})`) : (a.ok ? null : a.why) }])),
+    agents: Object.fromEntries(['pickle', 'muse', 'aside', 'dots'].map((k) => [k, { label: SERVICES[k].label, connected: installed(k), running: running(k),
+      ready: k === 'pickle' ? pickleLogged() : k === 'dots' ? dotsReady() : a.ok, need: k === 'dots' ? (dotsReady() ? null : 'token') : k === 'pickle' ? (nodeOk() ? (pickleLogged() ? null : 'login') : 'node') : (a.ok ? null : a.need), why: k === 'dots' ? null : k === 'pickle' ? (nodeOk() ? null : `Node 22.18 이상 필요(지금 ${process.versions.node})`) : (a.ok ? null : a.why) }])),
     tools: Object.fromEntries(Object.keys(TOOLS).map((k) => [k, { label: TOOLS[k].label, ...toolState(k) }])),
     node: process.versions.node, platform: process.platform, config: path.join(HOME, 'config.json'),
   }

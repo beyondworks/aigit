@@ -86,6 +86,8 @@ export function resume(r, text, live) { // 끝난 회의를 같은 방·같은 �
 export function reinvite(r, p) { if (r.status === 'done') throw new Error('끝난 회의입니다'); if (p.state === 'joined') return; p.state = 'invited'; p.error = null; p.handed = false; p.leased = 0; p.strikes = 0; r.createdAt2 = Date.now(); if (r.handedAt) r.handedAt = Date.now() }
 export function called(r, text) { // @짧은이름(「 - 」 앞). 가장 긴 이름부터 맞추고 뒤에는 조사·문장부호·끝만 온다
   const out = [], list = r.people.filter((p) => p.state === 'joined' || p.state === 'invited').map((p) => [p.name.split(' - ')[0], p.id]).sort((a, b) => b[0].length - a[0].length)
+  const all = /(^|[\s(])@(all|모두|전체)(?=$|[\s.,!?:;)]|님|에게|한테)/i.test(text)   // @all: 방의 모든 참가자
+  if (all) for (const [, id] of list) if (!out.includes(id)) out.push(id)
   for (const part of text.split('@').slice(1)) {
     const hit = list.find(([n]) => part.startsWith(n) && /^(?:$|[\s.,!?:;)\]]|(?:님|아|야|은|는|이|가|께|도|의|을|를|에게|한테)(?:$|[\s.,!?:;]))/.test(part.slice(n.length)))
     if (hit) for (const [n, id] of list) if (n === hit[0] && !out.includes(id)) out.push(id)

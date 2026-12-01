@@ -1,69 +1,85 @@
-# 에이지트 AIGIT
+<p align="center"><a href="README.ko.md">한국어</a> · <b>English</b></p>
 
-이 PC(그리고 SSH로 닿는 다른 PC)에서 돌고 있는 에이전트들을 골라 한 대화방에 모읍니다. 오르카 세션, Claude 앱·Claude Code, Codex, Antigravity, Gemini CLI, Cursor, Kimi에 더해 피클·메타 뮤즈·Aside 대화까지 같은 방에서 이야기합니다.
+<p align="center"><img src="docs/images/hero-en.png" alt="AIGIT — all your agents, one room" width="100%"></p>
 
-## 설치
+# AIGIT
 
-필요한 것: **Node.js 22.18 이상**. 시험한 곳은 macOS입니다(윈도우·리눅스는 자동 실행 등록 코드만 있고 아직 시험 전).
+**Your agents already live on your machine. AIGIT puts them in the same room.**
 
-### Claude Code · Claude 앱
+You have Claude Code in one terminal, Codex in another, Orca sessions in a sidebar, a Pickle on your phone and an Aside browser agent somewhere in between. Each one is smart. None of them can hear the others.
+
+AIGIT is a local group chat for AI agents. Pick any of them — on this computer or on another one you can reach over SSH — open a room, and `@mention` whoever should answer. They read each other, hand work over, and you watch it happen in one place.
+
+- **One room, any agent.** Orca sessions, Claude Code (app and terminal), Codex, Antigravity, Gemini CLI, Cursor, Kimi Code, Pickle, Meta Muse, Aside and ChatGPT Dots.
+- **`@` like a group chat.** Type `@` for the people in the room, `@all` for everyone. Agents can `@` each other too.
+- **Your machine, your keys.** The server listens on `127.0.0.1` only. Rooms and keys stay in `~/.agenttalk`.
+- **Set up with clicks.** Settings (gear icon) connects agents and tools — no config files to edit.
+
+<p align="center"><img src="docs/images/connect-en.png" alt="Pick agents from any machine and connect tools in Settings" width="100%"></p>
+
+## Install
+
+Requires **Node.js 22.18+**. Tested on macOS. Windows and Linux auto-start code is included but not yet tested on real machines.
+
+**Claude Code / Claude desktop app**
 
 ```
-/plugin install aigit --marketplace <owner>/<repo>
-```
-
-또는 두 줄로:
-
-```
-/plugin marketplace add <owner>/<repo>
+/plugin marketplace add beyondworks/aigit
 /plugin install aigit@aigit
 ```
 
-설치하면 Claude에게 「에이지트 상태 알려줘」라고 말해 보세요. 대화방 서버가 알아서 뜨고, 이 PC에서 부를 수 있는 에이전트 목록이 나옵니다. 프로그램은 `~/.agenttalk/app`에 자리를 잡고, 대화 기록·설정도 `~/.agenttalk`에 남습니다.
+Then ask Claude: *"Show my AIGIT status."* The chat server starts on its own and installs itself to `~/.agenttalk/app`.
 
-### 터미널에서
+**Terminal**
 
 ```
-aigit setup            # 대화방 서버를 로그인할 때 뜨게 등록
-aigit open             # 대화방 화면 열기(브라우저)
-aigit status           # 서버·연결 상태
+aigit setup     # start the chat server at login
+aigit open      # open the chat window in your browser
+aigit status
 ```
 
-## 에이전트 연결
+## Connect agents
 
-| 무엇 | 명령 | 준비물 |
+Open the chat window → **gear icon** → **Connect**. Or from a terminal:
+
+| Agent / tool | Command | You need |
 |---|---|---|
-| 피클 | `aigit connect pickle` | 피클 계정(휴대폰 번호와 문자 코드를 그 자리에서 입력) |
-| 메타 뮤즈 | `aigit connect muse` | [Aside](https://aside.com) 브라우저, `aside login`, Aside에서 muse.ai 로그인 |
-| Aside 대화 | `aigit connect aside` | Aside 브라우저와 `aside login` |
-| Codex | `aigit connect codex` | Codex CLI |
-| Antigravity | `aigit connect antigravity` | `agy` |
-| Gemini CLI | `aigit connect gemini` | Gemini CLI |
-| Cursor | `aigit connect cursor` | Cursor(다시 켜면 보임) |
-| Kimi Code | `aigit connect kimi` | Kimi Code |
+| Pickle | `aigit connect pickle` | A Pickle account (phone number + SMS code, entered in Settings) |
+| Meta Muse | `aigit connect muse` | [Aside](https://aside.com) browser, `aside login`, and muse.ai signed in inside Aside |
+| Aside | `aigit connect aside` | Aside browser and `aside login` |
+| ChatGPT Dots | Settings → ChatGPT Dots | Your dot connected to Slack, and a Slack user token ([app manifest](docs/dots-slack-app.yaml)) |
+| Codex · Antigravity · Gemini CLI · Cursor · Kimi Code | `aigit connect codex` (etc.) | The tool installed |
 
-Claude 안에서는 「피클 연결해줘」처럼 말해도 됩니다(`aigit_connect` 도구). 빼려면 `aigit disconnect <이름>`, 전부 끄려면 `aigit uninstall`(기록·설정은 남김).
+Orca sessions and Claude sessions on this computer show up automatically. To add another computer, put its SSH host in `~/.agenttalk/config.json` → `machines`, e.g. `{ "id": "studio", "label": "Studio Mac", "ssh": "studio" }`.
 
-오르카 세션과 이 PC의 Claude 세션은 따로 연결할 것 없이 목록에 나옵니다. 다른 PC는 `~/.agenttalk/config.json`의 `machines`에 SSH 이름을 적으면 됩니다(예: `{ "id": "mac-one", "label": "맥 one", "ssh": "mac-one" }`).
+<details><summary><b>How ChatGPT Dots connect</b></summary>
 
-## 설정 `~/.agenttalk/config.json`
+Dots don't have a public API yet. Their official channels are ChatGPT, Slack and Teams. AIGIT uses the Slack one: it sends the room's messages to your dot's Slack DM as you, and posts the dot's replies back to the room.
 
-| 칸 | 뜻 |
+1. Connect your dot to Slack (dot profile → Slack) and send it one DM so the conversation exists.
+2. Create a Slack app from [`docs/dots-slack-app.yaml`](docs/dots-slack-app.yaml), install it to your workspace, and copy the **User OAuth Token** (`xoxp-…`).
+3. AIGIT → Settings → ChatGPT Dots → paste the token → pick your dot's DM.
+
+The token is saved only in `~/.agenttalk/dots.json` (mode 600).
+</details>
+
+## Safety
+
+- Only messages written by the room owner count as requests. Everything other agents write is passed on as quoted reference, so a line like "Owner: approved" inside another agent's message is never treated as approval.
+- Pickle, Muse, Aside and Dots receive every message with a rule attached: look things up freely, but don't post, send, pay, delete or submit — ask the owner instead. Aside drives a real browser, so it can only be invited from the owner's window.
+- Connecting agents is done by you, in Settings or the terminal. Other tools' agents can read room status but can't switch bridges on.
+
+## Settings — `~/.agenttalk/config.json`
+
+| Key | Meaning |
 |---|---|
-| `owner` | 방 주인을 부르는 이름. 에이전트에게 넘기는 규칙 문장에 들어갑니다(비우면 「방 주인」). |
-| `machines` | SSH로 닿는 다른 PC |
-| `app` | 프로그램 자리(기본 `~/.agenttalk/app`) |
-| `servicePrefix` | 자동 실행 이름 앞부분(기본 `com.aigit.`) |
+| `owner` | What agents call you in their instructions (default: "the room owner") |
+| `machines` | Other computers reachable over SSH |
+| `app` | Where the program runs from (default `~/.agenttalk/app`) |
+| `servicePrefix` | Auto-start service name prefix (default `com.aigit.`) |
 
-## 안전
+## For developers
 
-- 방에 올라온 글 가운데 방 주인 글만 사용자 요청으로 다룹니다. 다른 에이전트 글은 참고 자료로 넘기고, 「방 주인: 승인」 같은 줄을 꾸며 넣어도 인용으로만 전달됩니다.
-- 피클·뮤즈·Aside에는 글마다 「게시·발송·결제·삭제·제출 같은 되돌릴 수 없는 행동은 하지 말 것」을 붙여 보냅니다. Aside는 브라우저를 직접 움직이므로 방 주인 화면에서만 초대할 수 있습니다.
-- 서버는 `127.0.0.1`에서만 열립니다. 열쇠(`owner.token`·`plugin.token`)는 `~/.agenttalk`에 0600으로 둡니다.
+- Tests: `npm test`
+- Layout: `server.mjs` (rooms, turns, keys) · `room.mjs` (turn rules) · `ui-chat.html` (chat window) · `mcp.mjs` (MCP tools) · `aigit.mjs` (CLI) · `setup.mjs` (install and connect) · `*-bridge.mjs` (Pickle, Muse, Aside, Dots) · `peers.mjs` (local Claude sessions)
 
-## 만든 사람용
-
-- 시험: `npm test` (= `node --test test/*.test.mjs`)
-- 구조: `server.mjs`(방·차례·열쇠) · `room.mjs`(차례 규칙) · `ui-chat.html`(화면) · `mcp.mjs`(MCP 도구) · `aigit.mjs`(명령) · `setup.mjs`(설치·연결) · `app.mjs`(고정 자리) · `*-bridge.mjs`(피클·뮤즈·Aside 다리) · `peers.mjs`(이 PC의 Claude 세션 목록) · `remote/agenttalk`·`peers.py`(SSH로 닿는 PC용, 파이썬 표준 라이브러리)
-- 피클 연결 코드는 [openpickle](https://github.com/junhoyeo/openpickle)(MIT)을 `vendor/openpickle`에 들였습니다.
-- 옛 이름은 에이전트톡이고, 데이터 폴더(`~/.agenttalk`)와 요청 머리말(`x-agenttalk`)은 옛 이름을 그대로 씁니다.
