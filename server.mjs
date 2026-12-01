@@ -9,6 +9,7 @@ import { timingSafeEqual } from 'node:crypto'
 import * as R from './room.mjs'
 import { startOfficeSync } from './office-sync.mjs'
 import { settings } from './settings.mjs'
+import { localPeers } from './peers.mjs'
 const DIR = import.meta.dirname, HOME = process.env.AGENTTALK_HOME || path.join(os.homedir(), '.agenttalk'), PORT = Number(process.env.AGENTTALK_PORT || 48610), RPORT = PORT + 1
 fs.mkdirSync(path.join(HOME, 'rooms'), { recursive: true, mode: 0o700 })
 fs.chmodSync(HOME, 0o700)
@@ -49,8 +50,7 @@ function run(cmd, args, input, ms) {
 const SSH = ['-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8']
 for (const m of CFG.machines) if (m.ssh) run('ssh', [...SSH, m.ssh, 'scutil --get ComputerName'], '', 15000).then((x) => { if (x.code === 0 && x.out.trim()) m.label = x.out.trim() })   // 원격 맥도 PC 이름으로
 async function peersOf(m) { // 다른 컴퓨터의 쉬는 세션은 원격 제어로 닿지 않아 뺀다
-  const src = fs.readFileSync(path.join(DIR, 'peers.py'), 'utf8')
-  const r = m.ssh ? await run('ssh', [...SSH, m.ssh, 'python3 -'], src, 20000) : await run('python3', ['-'], src, 10000)
+  const r = m.ssh ? await run('ssh', [...SSH, m.ssh, 'python3 -'], fs.readFileSync(path.join(DIR, 'peers.py'), 'utf8'), 20000) : process.env.AGENTTALK_LOCAL_PEERS === 'python' ? await run('python3', ['-'], fs.readFileSync(path.join(DIR, 'peers.py'), 'utf8'), 10000) : { out: JSON.stringify(localPeers()) }   // 이 PC는 Node로(파이썬 없이). 시험은 가짜 python3로
   try { const l = JSON.parse(r.out); return { id: m.id, label: m.label, error: null, sessions: (m.ssh ? l.filter((x) => x.status !== 'resting') : l).map((x) => ({ ...x, key: x.appId || x.sessionId, mux: x.appId ? 'Claude 앱' : '터미널', harness: 'claude', machine: m.id })) } } catch { return { id: m.id, label: m.label, error: '연결 안 됨', sessions: [] } }
 }
 // 오르카 세션(2026-12-01): 오르카가 띄운 Claude·Antigravity·Codex·Kimi 에이전트. 초대·차례는 서버가 오르카 메시지로 직접 보낸다
@@ -96,7 +96,7 @@ function tunnel(m) { // 끊기면 아래 점검이 5초 간격으로 다시 연�
   tunnels.set(m.id, c); savePids(); c.on('error', gone); c.on('close', gone)
 }
 async function link(m) { // 명령 파일을 상대 컴퓨터에 두고 통로를 연다
-  const cli = fs.readFileSync(path.join(DIR, 'agenttalk'), 'utf8')
+  const cli = fs.readFileSync(path.join(DIR, 'remote', 'agenttalk'), 'utf8')   // 원격 PC용 참가자 명령(파이썬 표준 라이브러리만)
   const put = await run('ssh', [...SSH, m.ssh, 'umask 077; mkdir -p ~/.agenttalk && cat > ~/.agenttalk/agenttalk.new && chmod 700 ~/.agenttalk/agenttalk.new && mv ~/.agenttalk/agenttalk.new ~/.agenttalk/agenttalk'], cli, 20000)
   if (put.code !== 0) throw new Error('SSH 연결 안 됨')
   for (let i = 0; i < 12; i++) { // 상대 쪽에서 우리 서버가 실제로 보이는지 확인
@@ -108,7 +108,7 @@ async function link(m) { // 명령 파일을 상대 컴퓨터에 두고 통로�
   throw new Error('SSH 통로를 열지 못함')
 }
 export function inviteText(r, p) {
-  const bin = p.machine === 'local' ? path.join(DIR, 'aigit') : '~/.agenttalk/agenttalk', code = `${p.machine === 'local' ? PORT : RPORT}.${r.id}.${p.token}`
+  const bin = p.machine === 'local' ? (process.platform === 'win32' ? `node "${path.join(DIR, 'aigit.mjs')}"` : path.join(DIR, 'aigit')) : '~/.agenttalk/agenttalk', code = `${p.machine === 'local' ? PORT : RPORT}.${r.id}.${p.token}`
   return `${r.resumed ? '에이지트 회의를 이어서 진행합니다. 다시 들어와 주세요' : '에이지트 회의에 초대합니다'}: ${r.title || r.topic}
 ${r.goal ? `목표: ${r.goal}\n` : ''}참가자: ${r.people.map((x) => x.name + (x.machine === 'local' ? '' : `(${x.machine})`) + (x.id === r.mod ? '[진행자]' : '')).join(', ')} · ${r.rounds ? r.rounds + '바퀴' : '목표에 도달할 때까지'}${p.id === r.mod ? '\n당신이 진행자입니다. 바퀴마다 먼저 말하고, 목표에 도달했다고 판단하면 reach로 선언한 뒤 정리를 올립니다.' : ''}
 들어오기: Bash를 run_in_background로 실행하세요 → ${bin} wait ${code}

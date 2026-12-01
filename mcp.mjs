@@ -30,8 +30,7 @@ function who() {
 const meAs = (as) => { const w = who(); return as ? { ...w, name: `${w.label} - ${String(as).replace(/\s+-\s+/g, ' ').trim().slice(0, 40)}` } : w }
 
 async function wake() {   // 서버가 꺼져 있으면 aigit 명령이 띄운다
-  const bin = fs.existsSync(path.join(DIR, 'aigit')) ? path.join(DIR, 'aigit') : path.join(os.homedir(), 'Tools/agenttalk/aigit')
-  await new Promise((ok) => { const p = spawn(bin, ['peers'], { stdio: 'ignore' }); p.on('exit', ok); p.on('error', ok); setTimeout(ok, 15000) })
+  await new Promise((ok) => { const p = spawn(process.execPath, [path.join(DIR, 'aigit.mjs'), 'peers'], { stdio: 'ignore', windowsHide: true }); p.on('exit', ok); p.on('error', ok); setTimeout(ok, 15000) })
 }
 async function api(method, p, body, token = owner()) {
   for (let i = 0; i < 2; i++) {
