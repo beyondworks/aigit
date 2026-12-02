@@ -105,6 +105,7 @@ const taken = new Set()   // 차례·듣기가 이미 가져간 글의 seq(따�
 let turn = null   // {sentId, sentSeq, texts:[], notes:[], done, timer, lastAt}
 const strip = (t) => [...String(t).matchAll(/<bubble>([\s\S]*?)<\/bubble>/g)].map((m) => m[1].trim()).filter(Boolean).join('\n') || String(t).replace(/<\/?bubble>/g, '').trim()
 function onEvent(e) {
+  if (e?.event === 'chat' && e.data?.kind === 'responder' && e.data?.state === 'chat_turn_finished') homeDue = Date.now()   // 피클이 일을 마침 → 남은 답을 기록에서 읽고 다 올라가면 제로로(검수 중간: 카드 답·늦은 답 뒤에도)
   if (e.event === 'room' && pcRef) watchCards(pcRef)   // 방이 앞으로 나가면 새 카드·카드 상태를 읽는다
   if (!turn || e.event !== 'chat' || !e.data) return
   const d = e.data
@@ -195,6 +196,13 @@ function goHome(from, t) {
   if (asking > 0) return log('제로 방으로 안 돌아감(다른 차례가 줄에 있음)', from, asking)   // 다른 방 차례가 남았으면 그 방 일이 끝난 뒤에
   focus = h; log('제로 방으로 돌아옴', from, '→', h)
 }
+let homeDue = 0, watchedAt = 0
+// 차례 밖에서 끝난 일(카드 답·시간 초과 뒤 늦게 온 답·남긴 작업)도 마지막 대답이 끝나면 돌아오게: 끝 신호 뒤 9초 잠잠하고, 줄에 묻기가 없고, 올릴 혼잣말도 없을 때
+setInterval(() => {
+  if (!homeDue || !focus) return
+  if (watchedAt <= homeDue) { if (!watching && pcRef) watchCards(pcRef); return }   // 끝 신호 뒤에 시작한 기록 읽기가 아직 없으면 지금 읽는다(늦은 답을 놓치지 않게)
+  if (Date.now() - homeDue > 9000 && asking === 0 && !freeQ.length && !flushing) { homeDue = 0; goHome(focus, { ended: 'end', notes: [] }) }
+}, 2000).unref()
 const target = () => (focus && rooms.has(focus) ? focus : [...rooms.entries()].sort((a, b) => (b[1].own || 0) - (a[1].own || 0) || b[1].at - a[1].at)[0]?.[0])
 const cardOf = (it) => { const q = it.request || {}; return { id: 'pk-' + it.id, rid: it.id, kind: q.kind || 'card', question: q.question, title: q.title, subject: q.subject, options: q.kind === 'approval' ? (q.approval_options || []).map((x) => ({ id: x, label: APPROVAL[x] || x })) : q.kind === 'login' ? (q.methods || []).map((m, i) => ({ id: m, label: (q.method_names || [])[i] || m })) : q.options, recommended: q.recommended,
   approval_options: undefined, facts: q.facts, site: q.site, service: q.service, password: q.password, state: it.state || 'pending' } }
@@ -340,7 +348,7 @@ async function flushFree() {
     .then(() => log('피클 혼잣말 올림', room, `${lines.length}건`)).catch((e) => log('혼잣말 올리기 실패', e.message))
 }
 async function watchCards(pc) {
-  if (watching || !ROOM) return; watching = true
+  if (watching || !ROOM) return; watching = true; const startedAt = Date.now()
   try {
     const d = await pc.getHistoryDelta(ROOM, { afterSeq: lastSeq, limit: 200 })
     for (const it of d.items || []) {
@@ -353,6 +361,7 @@ async function watchCards(pc) {
       await postCard(pc, room, cardOf(it), it.request?.screenshot)
     }
     for (const c of d.card_states || []) { const room = posted.get(c.id); if (room) await postCard(pc, room, { id: 'pk-' + c.id, kind: 'card', state: c.state }) }
+    watchedAt = startedAt   // 이 읽기를 시작한 때(제로 복귀는 끝 신호 뒤에 시작한 읽기가 끝난 다음에만)
   } catch (e) { log('카드 읽기 실패', e.message) } finally { watching = false }
 }
 // 방 주인이 화면에서 누른 답 → 피클. 공식 앱과 같은 카드 답(REA 12-01: POST /api/chat/requests/{id}/answer)을 먼저 쓰고, 실패하면 글로 답한다
