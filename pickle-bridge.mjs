@@ -162,7 +162,7 @@ async function seat(pc, s) {
     rooms.get(s.room).at = Date.now()
     // 피클은 대화 줄기가 하나라 카드·혼잣말이 어느 방 일인지 모른다. 바깥 일은 방 주인이 시킨 방에서 생기므로, 방 주인 글이 든 차례만 그 방을 「일하는 방」으로 잡는다
     // (크루 소개 차례가 1:1 방의 워드프레스 일 카드를 단체방으로 끌고 감)
-    if (Array.isArray(x.msgs) && x.msgs.some((m) => m.from === 'owner')) { rooms.get(s.room).own = Date.now(); focus = s.room }
+    if (Array.isArray(x.msgs) && x.msgs.some((m) => m.from === 'owner')) { rooms.get(s.room).own = Date.now(); focus = s.room; touch(s.room) }
     // 피클은 대화 줄기가 하나뿐이라(방 종류 character 하나) 방마다 기억을 나눌 수 없다. 방이 둘 이상이면 글 앞에 방 이름을 붙여 어느 방 이야기인지 알게 한다(12-01)
     const tag = rooms.size > 1 ? `[${s.topic || '대화방'}] ` : ''
     const { att, clean } = await pushFiles(pc, natural(x))
@@ -370,7 +370,7 @@ function listen() {   // 보내지 않고 피클의 다음 답만 모은다(카�
 }
 async function answer(pc, a) {
   const r0 = rooms.get(a.room)
-  if (r0) { r0.own = Date.now(); focus = a.room }   // 카드에 답한 방이 일하는 방
+  if (r0) { r0.own = Date.now(); focus = a.room; touch(a.room) }   // 카드에 답한 방이 일하는 방. 답한 때부터 조용한 시간을 다시 잰다(검수 중간)   // 카드에 답한 방이 일하는 방
   if (a.rid && a.action !== 'reopen' && a.action !== 'text') {   // 글 단추(「아이디가 기억나지 않아요」 등)는 공식 앱도 글로 보낸다(send_text)
     // 실측(12-01): action은 answered·dismissed·saved·done·connected. 하나 고르기는 option_id만(option_ids는 여러 개 고르기 전용). 틀리면 200에 {status:'error'}
     const body = a.action === 'done' ? { action: 'done', in_call: false } : { action: 'answered', in_call: false, ...(a.option != null ? { option_id: a.option } : {}), ...(a.value != null ? { value: a.value } : {}) }
