@@ -44,7 +44,6 @@ button{font:inherit;font-weight:600;background:var(--acc);color:var(--accfg);bor
 export function startWebGuest({ PORT, HOME, rooms, R, save, bump, pushOrca, owner }) {
   const W = webStore(HOME)
   const who = () => String(owner() || '방 주인').replace(/님$/, '') + '님'   // 설정 이름에 이미 「님」이 붙어 있어도 한 번만
-  let fails = []
   const cookie = (q) => { const m = /(?:^|;\s*)ag_s=([A-Za-z0-9_-]+)/.exec(q.headers.cookie || ''); return m ? m[1] : '' }
   const mine = () => [...rooms.values()].filter((r) => R.isChat(r) && !r.archived && r.people.some(isGuest))
   const meIn = (r) => r.people.find(isGuest)
@@ -59,14 +58,15 @@ export function startWebGuest({ PORT, HOME, rooms, R, save, bump, pushOrca, owne
       const u = new URL(q.url, 'http://x'), seg = u.pathname.split('/').filter(Boolean)
       let body = {}
       if (q.method === 'POST') {
-        const o = q.headers.origin; if (o && o !== 'null' && new URL(o).host !== q.headers.host) return send(403, page('AIGIT', '<p class="bad">다른 사이트에서 온 요청은 받지 않습니다.</p>'))
+        const o = q.headers.origin, okHost = new Set([q.headers.host, q.headers['x-forwarded-host'], (() => { try { return new URL(c.url).host } catch { return null } })()].filter(Boolean))   // Funnel을 거치면 Host가 바뀔 수 있어 공개 주소도 받는다
+        if (o && o !== 'null' && !okHost.has((() => { try { return new URL(o).host } catch { return '' } })())) return send(403, page('AIGIT', '<p class="bad">다른 사이트에서 온 요청은 받지 않습니다.</p>'))
         const bs = []; let n = 0; for await (const d of q) { bs.push(d); n += d.length; if (n > 40000) return send(413, page('AIGIT', '<p class="bad">글이 너무 깁니다.</p>')) }
         body = Object.fromEntries(new URLSearchParams(Buffer.concat(bs).toString('utf8')))
       }
       if (seg[0] === 'login') {
         if (q.method === 'POST') {
-          fails = fails.filter((t) => Date.now() - t < 15 * 60e3); if (fails.length >= 10) return send(429, page('로그인', '<p class="bad">로그인 시도가 너무 많습니다. 15분 뒤에 다시 해 주세요.</p>'))
-          if (!W.check(body.user, body.pass)) { fails.push(Date.now()); return send(401, page('로그인', loginForm('아이디 또는 비밀번호가 맞지 않습니다.'))) }
+          // 잠그지 않는다(전체 잠금은 아무나 정상 로그인을 막을 수 있음, 검수 중간). 비밀번호가 무작위 120비트라 대입은 막을 필요가 없고, 틀리면 늦게 답해 시도를 늦춘다
+          if (!W.check(body.user, body.pass)) { await new Promise((k) => setTimeout(k, 1500)); return send(401, page('로그인', loginForm('아이디 또는 비밀번호가 맞지 않습니다.'))) }
           const t = W.login(); return go('/', { 'set-cookie': `ag_s=${t}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${30 * 86400}` })
         }
         return send(200, page('로그인', loginForm()))
@@ -84,7 +84,8 @@ export function startWebGuest({ PORT, HOME, rooms, R, save, bump, pushOrca, owne
         if (q.method === 'POST' && seg[2] === 'say') {
           const text = String(body.text || '').trim().slice(0, 8000); if (!text) return go(`/r/${r.id}`)
           if (body.req && body.req === p.lastReq) return go(`/r/${r.id}#end`)   // 같은 글을 두 번 보내면 한 번만
-          R.chatPost(r, p, text); p.lastReq = body.req || null; p.webRead = r.messages.length; save(r); bump(r); pushOrca(r); return go(`/r/${r.id}#end`)
+          R.chatPost(r, p, text, { wake: false });   // 공개 쪽 글로 이 PC의 에이전트(권한이 큰 Claude 등)를 깨우지 않는다(검수 중간). 다른 참가자는 방 주인이 부를 때 이 글을 참고로 본다
+           p.lastReq = body.req || null; p.webRead = r.messages.length; save(r); bump(r); pushOrca(r); return go(`/r/${r.id}#end`)
         }
         const from = p.webRead ?? 0, shown = r.messages.slice(-60), start = r.messages.length - shown.length
         const items = shown.map((m, i) => { const at = start + i, mark = at === from && from > 0 && from < r.messages.length ? '<div class="new">여기부터 새 글</div>' : ''
@@ -92,7 +93,7 @@ export function startWebGuest({ PORT, HOME, rooms, R, save, bump, pushOrca, owne
           const txt = m.kind === 'card' ? `(카드: ${m.card?.question || m.card?.service || m.card?.site || m.card?.kind || ''})` : m.text
           return `${mark}<div class="msg${m.kind === 'owner' ? ' owner' : ''}${m.by === p.id ? ' me' : ''}"><span class="who">${esc(m.kind === 'owner' ? who() : m.from)}</span><span class="t">${m.at ? kst(m.at) : ''}</span><div class="body">${esc(txt)}</div></div>` }).join('')
         p.webRead = r.messages.length; p.webSeenAt = Date.now(); save(r)
-        return send(200, page(name(r), `<p class="mut"><a href="/">← 대화 목록</a></p><h1>${esc(name(r))}</h1>${RULE}<h2>대화 (최근 ${shown.length}개)</h2>${items || '<p class="mut">아직 글이 없습니다.</p>'}<h2 id="end">답하기</h2><form method="post" action="/r/${esc(r.id)}/say"><input type="hidden" name="req" value="${randomBytes(8).toString('hex')}"><label for="text">「${esc(p.name)}」 이름으로 보내기 · @이름으로 다른 참가자를 부를 수 있습니다</label><textarea id="text" name="text" required maxlength="8000"></textarea><button>보내기</button></form><p class="mut"><a href="/r/${esc(r.id)}">새로 고침</a></p>`))
+        return send(200, page(name(r), `<p class="mut"><a href="/">← 대화 목록</a></p><h1>${esc(name(r))}</h1>${RULE}<h2>대화 (최근 ${shown.length}개)</h2>${items || '<p class="mut">아직 글이 없습니다.</p>'}<h2 id="end">답하기</h2><form method="post" action="/r/${esc(r.id)}/say"><input type="hidden" name="req" value="${randomBytes(8).toString('hex')}"><label for="text">「${esc(p.name)}」 이름으로 보내기 · 다른 참가자는 방 주인이 부를 때 이 글을 함께 봅니다</label><textarea id="text" name="text" required maxlength="8000"></textarea><button>보내기</button></form><p class="mut"><a href="/r/${esc(r.id)}">새로 고침</a></p>`))
       }
       return send(404, page('없는 주소', '<p><a href="/">대화 목록으로</a></p>'))
     } catch (e) { send(500, page('오류', `<p class="bad">${esc(String(e.message || e).slice(0, 200))}</p>`)) }

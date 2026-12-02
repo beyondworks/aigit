@@ -6,13 +6,15 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { appDir, version, newer } from './app.mjs'
 import { settings, HOME } from './settings.mjs'
 
 export const REPO = 'beyondworks/aigit'
 const SKIP = new Set(['.git', 'test', 'node_modules', '.uploads', '.DS_Store'])
 const stampOf = (d) => { try { return fs.readFileSync(path.join(d, '.aigit-commit'), 'utf8').trim() } catch { return null } }
+// 오래 걸리는 명령은 서버를 멈추지 않게 따로 돌린다(검수 낮음: spawnSync가 서버 전체를 멈춤)
+const run = (cmd, args, ms = 120000) => new Promise((ok) => { let c; try { c = spawn(cmd, args, { windowsHide: true, shell: process.platform === 'win32' && !/\.exe$/i.test(cmd) }) } catch (e) { return ok({ status: -1, error: e }) } let err = ''; const t = setTimeout(() => { try { c.kill() } catch {} ok({ status: -1, stderr: err + ' 시간 초과' }) }, ms); c.stderr?.on('data', (d) => (err += d)); c.stdout?.on('data', () => {}); c.on('error', (e) => { clearTimeout(t); ok({ status: -1, error: e }) }); c.on('close', (status) => { clearTimeout(t); ok({ status, stderr: err }) }) })
 const gh = (u) => fetch(u, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'aigit-updater' }, signal: AbortSignal.timeout(15000) })
 
 export async function check() {
@@ -28,12 +30,14 @@ export async function check() {
 export async function apply() {
   if (settings().app) throw new Error('개발 폴더(설정 "app")로 지정된 PC라 버튼 업데이트를 하지 않습니다. 그 폴더는 git으로 받아 주세요')
   const info = await check(), sha = info.latest.commit; if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('최신 커밋을 알 수 없습니다')
+  if (!info.available) throw new Error('이미 최신 판입니다')
+  if (newer(info.current.version, info.latest.version)) throw new Error(`지금 판(${info.current.version})이 GitHub 판(${info.latest.version})보다 새것이라 내리지 않습니다`)
   const target = appDir(), work = path.join(HOME, `.update-${process.pid}`)
   fs.rmSync(work, { recursive: true, force: true }); fs.mkdirSync(work, { recursive: true, mode: 0o700 })
   try {
     const res = await fetch(`https://codeload.github.com/${REPO}/tar.gz/${sha}`, { signal: AbortSignal.timeout(120000) }); if (!res.ok) throw new Error(`내려받기 실패(HTTP ${res.status})`)
     const tgz = path.join(work, 'aigit.tar.gz'); fs.writeFileSync(tgz, Buffer.from(await res.arrayBuffer()))
-    const x = spawnSync('tar', ['-xzf', tgz, '-C', work], { encoding: 'utf8', windowsHide: true }); if (x.status !== 0) throw new Error(`압축 풀기 실패: ${(x.stderr || '').trim().slice(0, 200)}`)
+    const x = await run('tar', ['-xzf', tgz, '-C', work]); if (x.status !== 0) throw new Error(`압축 풀기 실패: ${(x.stderr || '').trim().slice(0, 200)}`)
     const src = fs.readdirSync(work).map((n) => path.join(work, n)).find((p) => fs.statSync(p).isDirectory())
     if (!src || !fs.existsSync(path.join(src, 'server.mjs')) || !version(src)) throw new Error('받은 묶음에 에이지트 파일이 없습니다')
     const prev = target + '.prev'
@@ -44,18 +48,37 @@ export async function apply() {
       for (const f of ['aigit', 'agenttalk']) try { fs.chmodSync(path.join(target, f), 0o755) } catch {}
       fs.writeFileSync(path.join(target, '.aigit-commit'), sha)
     } catch (e) { if (fs.existsSync(prev)) fs.cpSync(prev, target, { recursive: true, force: true }); throw new Error(`새 판을 넣지 못해 되돌렸습니다: ${e.message}`) }
-    return { from: info.current, to: { version: version(target), commit: sha }, plugin: pluginUpdate() }
+    const caches = syncPluginCaches(target)   // 이미 떠 있는 옛 플러그인이 새 판을 옛 판으로 되덮지 못하게(검수 높음)
+    return { from: info.current, to: { version: version(target), commit: sha }, prev, caches, plugin: await pluginUpdate() }
   } finally { fs.rmSync(work, { recursive: true, force: true }) }
 }
 
 // Claude Code 플러그인(에이지트 MCP 도구)도 같은 판으로. claude 명령이 없거나 실패해도 업데이트 자체는 끝난 것으로 본다
-function pluginUpdate() {
+async function pluginUpdate() {
   const bins = process.platform === 'win32' ? ['claude.cmd', 'claude.exe', 'claude'] : ['claude', path.join(os.homedir(), '.local/bin/claude'), '/opt/homebrew/bin/claude', '/usr/local/bin/claude']
   for (const b of bins) {
-    const m = spawnSync(b, ['plugin', 'marketplace', 'update', 'aigit'], { encoding: 'utf8', timeout: 120000, windowsHide: true, shell: process.platform === 'win32' })
+    const m = await run(b, ['plugin', 'marketplace', 'update', 'aigit'])
     if (m.error) continue
-    const u = spawnSync(b, ['plugin', 'update', 'aigit@aigit'], { encoding: 'utf8', timeout: 120000, windowsHide: true, shell: process.platform === 'win32' })
+    const u = await run(b, ['plugin', 'update', 'aigit@aigit'])
     return u.status === 0 ? 'ok' : 'failed'
   }
   return 'no-claude'
+}
+
+// Claude가 남겨 둔 옛 플러그인 폴더(~/.claude/plugins/cache/aigit/aigit/<판>)도 새 파일로 맞춘다.
+// 업데이트 전에 열린 Claude 세션은 그 옛 폴더의 코드로 aigit 명령을 다시 실행하는데, 옛 ensureApp은 판 번호가 다르기만 하면 고정 자리를 덮어쓴다(검수 높음)
+function syncPluginCaches(target) {
+  const root = path.join(os.homedir(), '.claude', 'plugins', 'cache', 'aigit', 'aigit'); let n = 0
+  let dirs = []; try { dirs = fs.readdirSync(root).map((d) => path.join(root, d)) } catch { return 0 }
+  for (const d of dirs) {
+    try { if (JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).name !== 'aigit') continue } catch { continue }
+    try { fs.cpSync(target, d, { recursive: true, force: true, filter: (s) => !SKIP.has(path.basename(s)) }); n++ } catch {}
+  }
+  return n
+}
+
+// 다시 띄운 뒤 새 판이 실제로 떴는지 따로 된 프로세스가 지켜보고, 45초 안에 안 뜨면 .prev로 되돌려 다시 띄운다(검수 중간)
+export function watch({ target, prev, ver, port, restart }) {
+  const code = `const [t,p,v,port,cmd]=process.argv.slice(1);const fs=require('fs'),cp=require('child_process');const end=Date.now()+45000;(async function loop(){try{const r=await fetch('http://127.0.0.1:'+port+'/api/hello');const j=await r.json();if(j.version===v)return}catch{}if(Date.now()<end)return setTimeout(loop,1500);try{fs.cpSync(p,t,{recursive:true,force:true});fs.rmSync(require('path').join(t,'.aigit-commit'),{force:true})}catch{}const c=JSON.parse(cmd||'null');if(c)cp.spawnSync(c[0],c.slice(1),{stdio:'ignore',windowsHide:true})})()`
+  spawn(process.execPath, ['-e', code, target, prev, String(ver), String(port), JSON.stringify(restart || null)], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
 }

@@ -116,12 +116,17 @@ async function waitServer() { for (let i = 0; i < 60; i++) { if (await serverUp(
 function kick(k) { if (MAC) spawnSync('launchctl', ['kickstart', '-k', `gui/${process.getuid()}/${label(k)}`], { stdio: 'ignore' }); else if (WIN) { remove(k, { keepFile: true }); spawnSync('wscript', [vbsPath(k)], { stdio: 'ignore', windowsHide: true }) } else spawnSync('systemctl', ['--user', 'restart', label(k)], { stdio: 'ignore' }) }
 function ensureBridge(k) { if (!installed(k)) install(k); else kick(k) }
 // 업데이트 뒤(12-02): 다리들을 먼저 다시 띄우고, 서버는 마지막에. 서버가 자기 자신을 다시 띄우므로 떨어진 프로세스에 맡긴다
+// 서버를 다시 띄우는 명령(자동 실행이 등록된 PC만). 업데이트 감시 프로세스도 이것으로 되돌린 판을 띄운다
+export function serverRestartCmd() {
+  if (!installed('server')) return null
+  return MAC ? ['launchctl', 'kickstart', '-k', `gui/${process.getuid()}/${label('server')}`] : WIN ? ['wscript', vbsPath('server')] : ['systemctl', '--user', 'restart', label('server')]
+}
 export function restartAll() {
   restartBridges()
-  if (!installed('server')) return setTimeout(() => process.exit(0), 300)   // 자동 실행이 없으면 다음에 도구가 부를 때 새 판으로 뜬다
-  if (MAC) spawn('launchctl', ['kickstart', '-k', `gui/${process.getuid()}/${label('server')}`], { detached: true, stdio: 'ignore' }).unref()
-  else if (WIN) { spawn('cmd', ['/c', `timeout /t 2 /nobreak >nul & wscript "${vbsPath('server')}"`], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); setTimeout(() => process.exit(0), 300) }
-  else spawn('systemctl', ['--user', 'restart', label('server')], { detached: true, stdio: 'ignore' }).unref()
+  const c = serverRestartCmd()
+  if (!c) return setTimeout(() => process.exit(0), 300)   // 자동 실행이 없으면 다음에 도구가 부를 때 새 판으로 뜬다
+  if (WIN) { spawn('cmd', ['/c', `timeout /t 2 /nobreak >nul & wscript "${vbsPath('server')}"`], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); setTimeout(() => process.exit(0), 300) }
+  else spawn(c[0], c.slice(1), { detached: true, stdio: 'ignore' }).unref()
 }
 export function restartBridges() {
   for (const k of ['muse', 'aside', 'pickle', 'dots', 'toolbridge']) {
