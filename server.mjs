@@ -246,7 +246,7 @@ http.createServer(async (q, s) => {
           const T = await import('./tailscale.mjs')
           if (q.method === 'GET' && !seg[3]) return send(await T.status())
           if (q.method === 'POST' && seg[3] === 'serve') { if (body.on) { const url = await T.serveOn(); return send({ ok: true, url }) } await T.serveOff(); return send({ ok: true }) }
-          if (q.method === 'GET' && seg[3] === 'qr') { const sv = T.served(); if (!sv) throw bad('휴대폰 열기가 꺼져 있습니다'); return send({ url: sv.url, svg: T.qrSvg(`${sv.url}#${OWNER}`) }) }
+          if (q.method === 'GET' && seg[3] === 'qr') { const sv = T.served(); if (!sv) throw bad('휴대폰 열기가 꺼져 있습니다'); const link = `${sv.url}?k=${OWNER}`; return send({ url: sv.url, link, svg: T.qrSvg(link) }) }   // ?k=: 일부 QR 앱이 # 뒤를 버린다(12-02 실제 휴대폰). 화면이 열자마자 주소창에서 지운다
           if (q.method === 'POST' && seg[3] === 'add') { const m = await T.addPeer(String(body.dns || ''), String(body.label || '')); if (m && !machines.some((x) => x.id === m.id)) { machines.push(m); peerCache.at = 0 } return send({ ok: true, machine: m }) }
         }
         if (q.method === 'POST' && seg[2] === 'autostart') return send({ ok: true, msg: await S.setup({ inServer: true }) })
