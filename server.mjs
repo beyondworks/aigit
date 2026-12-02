@@ -259,6 +259,11 @@ http.createServer(async (q, s) => {
           if (q.method === 'GET') return send({ ask: !St.asked(), url: St.URL })
           if (q.method === 'POST') return send({ ok: true, ...(await St.answer(!!body.yes)) })
         }
+        if (seg[2] === 'update') { // 업데이트(12-02): 최신 판 확인(GET) · 버튼으로 받아 넣고 다시 띄우기(POST)
+          const U = await import('./update.mjs')
+          if (q.method === 'GET') return send(await U.check())
+          if (q.method === 'POST') { const r = await U.apply(); send({ ok: true, ...r }); setTimeout(() => S.restartAll(), 500); return }
+        }
         if (seg[2] === 'web') { // 웹 연결(12-02): 켜기·끄기(공개 주소는 Tailscale Funnel로 손님 화면 포트만), 새 비밀번호(한 번만 보여 줌)
           const T = await import('./tailscale.mjs'), c = WEBS.read()
           if (q.method === 'GET' && !seg[3]) return send({ on: !!c.on, name: c.name, user: c.user, hasPass: !!c.hash, url: c.url || null, funnel: await T.funnelState() })
