@@ -115,7 +115,7 @@ function onEvent(e) {
   if (d.kind === 'user' && d.seq > turn.sentSeq) taken.add(d.seq)
   if (d.kind === 'subagent' && d.seq > turn.sentSeq) turn.notes.push(`(피클이 작업을 남김: ${d.title})`)
   if (d.kind === 'activity' && d.state === 'tool' && d.label) turn.tool = d.label
-  if ((d.kind === 'responder' && d.state === 'chat_turn_finished') || (d.kind === 'pending' && d.on === false && turn.texts.length)) turn.finish()
+  if ((d.kind === 'responder' && d.state === 'chat_turn_finished') || (d.kind === 'pending' && d.on === false && turn.texts.length)) turn.finish('end')
 }
 // 다른 프로그램이 같은 로그인 줄을 갱신하면 이 다리의 토큰은 버려진다(session_not_found). launchd가 다시 띄우면 파일의 최신 토큰으로 이어진다
 function dead(e) { if (/session_not_found|unauthenticated/.test(String(e?.detail || e?.message))) { log('로그인 세션이 끊김 → 다시 시작해 저장된 세션으로 이어감'); process.exit(1) } }
@@ -128,18 +128,19 @@ async function stream(pc) {
     await sleep(wait)
   }
 }
-let chain = Promise.resolve()
+let chain = Promise.resolve(), asking = 0   // asking: 줄에 있거나 처리 중인 피클 묻기 수
 function askPickle(pc, text, h = {}) {   // 차례를 줄 세워 하나씩. h: 이 차례 손잡이(h.cancel이면 시작하지 않음, h.t로 자기 차례만 끝냄)
   const job = chain.then(() => new Promise(async (resolve) => {
     if (h.cancel) return resolve({ texts: [], notes: [] })
     turn = text == null ? { sentId: null, sentSeq: lastSeq, texts: [], notes: [], lastAt: 0 } : { sentId: crypto.randomUUID(), sentSeq: null, texts: [], notes: [], lastAt: 0 }
     const t = turn; h.t = t
-    t.finish = () => { if (t.done) return; t.done = true; clearInterval(t.idle); clearTimeout(t.timer); if (turn === t) turn = null; resolve(t) }
-    t.timer = setTimeout(() => { if (text == null) return t.finish(); t.notes.push(`(피클 답이 ${REPLY_MS / 1000}초 안에 끝나지 않아 여기까지 올립니다${t.tool ? `, 하던 일: ${t.tool}` : ''})`); t.finish() }, text == null ? 60000 : REPLY_MS)
-    t.idle = setInterval(() => { if (t.texts.length && Date.now() - t.lastAt > 25000) t.finish() }, 2000)   // 끝 신호를 놓쳤을 때
+    t.finish = (how = 'other') => { if (t.done) return; t.done = true; t.ended = how; clearInterval(t.idle); clearTimeout(t.timer); if (turn === t) turn = null; resolve(t) }
+    t.timer = setTimeout(() => { if (text == null) return t.finish(); t.notes.push(`(피클 답이 ${REPLY_MS / 1000}초 안에 끝나지 않아 여기까지 올립니다${t.tool ? `, 하던 일: ${t.tool}` : ''})`); t.finish('timeout') }, text == null ? 60000 : REPLY_MS)
+    t.idle = setInterval(() => { if (t.texts.length && Date.now() - t.lastAt > 25000) t.finish('idle') }, 2000)   // 끝 신호를 놓쳤을 때
     if (text == null) return   // 듣기만
     try { if (h.att?.length || h.ctx) await pc.request('POST', `/api/rooms/${encodeURIComponent(ROOM)}/messages`, { body: { text, client_msg_id: t.sentId, in_call: false, ...(h.att?.length ? { attachments: h.att } : {}), ...(h.ctx ? { context: h.ctx } : {}) } }); else await pc.sendMessage(ROOM, text, { clientMsgId: t.sentId }) } catch (e) { dead(e); t.notes.push(`(피클에 보내지 못함: ${e.message})`); t.finish() }
   }))
+  asking++; job.finally(() => asking--).catch(() => {})
   chain = job.catch(() => {})
   return job
 }
@@ -175,7 +176,7 @@ async function seat(pc, s) {
       else await api('POST', `${base}/say`, { token: tok, body: { text: out.length > MAX_OUT ? out.slice(0, MAX_OUT) + '…' : out, req, src: srcOf(its) } })
       log('차례 처리', s.room, t.texts.length ? `말함 ${out.length}자` : '넘김', t.notes.join(' '))
     } catch (e) { log('올리기 실패', s.room, e.message) }
-    goHome(s.room)
+    goHome(s.room, t)
   }
   seats.delete(s.pid); rooms.delete(s.room); if (focus === s.room) focus = null
 }
@@ -186,7 +187,14 @@ let focus = null, lastSeq = 0, watching = false
 // 단체 방에서 답을 다 올리면 피클의 「일하는 방」을 피클 혼자 있는 방(예: 제로)으로 되돌린다(12-02 유건 「단체 방에서 마지막 대답까지 끝나면 항상 '제로' 방으로 돌아오도록」).
 // 그래야 그 뒤 피클 앱에서 온 글·카드가 단체 방이 아니라 1:1 방에 올라간다. 혼자 있는 방이 없으면 지금처럼 둔다
 const home = () => [...rooms.entries()].filter(([, r]) => r.solo).sort((a, b) => b[1].at - a[1].at)[0]?.[0]
-function goHome(from) { const r = rooms.get(from), h = home(); if (r && !r.solo && h && h !== from) { focus = h; log('제로 방으로 돌아옴', from, '→', h) } }
+function goHome(from, t) {
+  const r = rooms.get(from), h = home()
+  if (!r || r.solo || !h || h === from) return
+  // 「마지막 대답까지 끝나면」(검수 중간): 피클이 끝 신호로 마친 차례만. 시간 초과·침묵으로 끊겼거나 작업을 남겼으면 아직 그 방 일이다
+  if (t?.ended !== 'end' || t.notes.some((n) => n.startsWith('(피클이 작업을 남김'))) return log('제로 방으로 안 돌아감(피클 답이 덜 끝남)', from, t?.ended || '')
+  if (asking > 0) return log('제로 방으로 안 돌아감(다른 차례가 줄에 있음)', from, asking)   // 다른 방 차례가 남았으면 그 방 일이 끝난 뒤에
+  focus = h; log('제로 방으로 돌아옴', from, '→', h)
+}
 const target = () => (focus && rooms.has(focus) ? focus : [...rooms.entries()].sort((a, b) => (b[1].own || 0) - (a[1].own || 0) || b[1].at - a[1].at)[0]?.[0])
 const cardOf = (it) => { const q = it.request || {}; return { id: 'pk-' + it.id, rid: it.id, kind: q.kind || 'card', question: q.question, title: q.title, subject: q.subject, options: q.kind === 'approval' ? (q.approval_options || []).map((x) => ({ id: x, label: APPROVAL[x] || x })) : q.kind === 'login' ? (q.methods || []).map((m, i) => ({ id: m, label: (q.method_names || [])[i] || m })) : q.options, recommended: q.recommended,
   approval_options: undefined, facts: q.facts, site: q.site, service: q.service, password: q.password, state: it.state || 'pending' } }
