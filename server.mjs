@@ -27,11 +27,12 @@ const plugOK = (r) => R.isChat(r) && (r.plugins === true || (r.via === 'plugin' 
 const plugView = (r) => { const v = view(r); v.messages = v.messages.map((m) => (m.kind === 'card' ? { ...m, card: { ...m.card, live: undefined, password: undefined } } : m)); return v }
 const sh = (n) => String(n || '').split(' - ')[0].trim()
 const RESERVED = /^(주최자|방\s*주인|안내|owner|host|system|시스템|나$)/i, ownerLike = (n) => RESERVED.test(n) || (!!settings().owner && String(n).trim().startsWith(settings().owner.replace(/님$/, '')))
-const webNames = () => new Set(Object.values(PRESETS).map((x) => x.name))   // 웹 손님 이름(피클 (웹)·키링 (웹) 등). 플러그인 참가자가 이 이름을 못 쓰게 한다(검수 중간: 이름·아이콘 위장)
+const nrm = (n) => String(n || '').normalize('NFKC').replace(/[\u200B-\u200D\uFEFF\u2060\u00AD\s]+/g, ' ').trim().toLowerCase()   // 보이지 않는 글자·전각 차이를 지워 이름을 맞춘다(검수 낮음: U+200B 등으로 손님 이름 위장)
+const webNames = () => new Set(Object.values(PRESETS).map((x) => nrm(x.name)))   // 웹 손님 이름(피클 (웹)·키링 (웹) 등). 플러그인 참가자가 이 이름을 못 쓰게 한다(검수 중간: 이름·아이콘 위장)
 function toolName(raw, others, { plugin = false } = {}) {   // 플러그인 참가자 이름: 주인·안내 같은 이름, 방 안 다른 참가자(크루·피클·뮤즈·웹 손님)와 같은 이름은 받지 않는다
   const name = String(raw || '').trim().replace(/\s+/g, ' ').slice(0, 60); if (!name) throw bad('플러그인 참가자 이름이 없습니다')
   if (ownerLike(name) || ownerLike(sh(name))) throw bad('쓸 수 없는 이름입니다')
-  if (plugin && (webNames().has(name) || webNames().has(sh(name)) || [...others].some((o) => o.mux === WEB_MUX && (o.name === name || sh(o.name) === sh(name))))) throw bad('웹 연결 손님과 같은 이름은 쓸 수 없습니다')
+  if (plugin && (webNames().has(nrm(name)) || webNames().has(nrm(sh(name))) || [...others].some((o) => o.mux === WEB_MUX && (nrm(o.name) === nrm(name) || nrm(sh(o.name)) === nrm(sh(name)))))) throw bad('웹 연결 손님과 같은 이름은 쓸 수 없습니다')
   if (others.some((o) => o.machine !== 'tool' && (o.name === name || sh(o.name) === sh(name)))) throw bad(`이미 있는 참가자와 같은 이름입니다: ${name}`)
   return name
 }
@@ -447,7 +448,7 @@ http.createServer(async (q, s) => {
       if (r.people.filter((p) => p.state !== 'left').length + want.length > 12) throw bad('한 방에는 12명까지입니다')
       const all = (await peerList()).flatMap((m) => m.sessions), added = []
       for (const w of want) {
-        if (w.machine === WEB) { if (!isOwner) throw bad('웹 연결 참가자는 방 주인 화면에서만 초대할 수 있습니다', 403); const g = webGuest(w.key); const back = r.people.find((x) => guestOf(x) === g.id); const p = R.chatAdd(r, { key: 'tool:' + (back?.name || g.name), name: back?.name || g.name, machine: 'tool', harness: g.id, mux: WEB_MUX }, (x) => guestOf(x) === g.id); if (p) added.push(p); continue }
+        if (w.machine === WEB) { if (!isOwner) throw bad('웹 연결 참가자는 방 주인 화면에서만 초대할 수 있습니다', 403); const g = webGuest(w.key); const back = r.people.find((x) => guestOf(x) === g.id); const clash = r.people.find((x) => x.state !== 'left' && guestOf(x) !== g.id && (x.name === (back?.name || g.name) || sh(x.name) === sh(g.name))); if (clash) throw bad(`방에 같은 이름의 다른 참가자가 있어 손님을 넣지 못합니다: ${g.name}`); const p = R.chatAdd(r, { key: 'tool:' + (back?.name || g.name), name: back?.name || g.name, machine: 'tool', harness: g.id, mux: WEB_MUX }, (x) => guestOf(x) === g.id); if (p) added.push(p); continue }
         if (w.machine === 'tool') { const name = toolName(w.name, r.people, { plugin: true }); const p = R.chatAdd(r, { key: 'tool:' + name, name, machine: 'tool', harness: PLUG_HARNESS(w.harness), mux: '플러그인' }, (x) => x.mux !== WEB_MUX); if (p) added.push(p); continue }
         const x = all.find((y) => y.machine === w.machine && y.key === w.key); if (!x) throw bad('보관했거나 없는 세션입니다')
         if (![ 'local', ORCA, PICKLE, MUSE, ASIDE, DOTS, TOOL ].includes(x.machine) && !x.bridgeSessionId) throw bad(`${x.name}: 원격 제어가 꺼져 있어 초대가 닿지 않습니다`)
