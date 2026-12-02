@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f5f5f5" media="(prefers-color-scheme: light)"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="AIGIT"><meta name="apple-mobile-web-app-status-bar-style" content="default"><link rel="apple-touch-icon" href="/assets/appleicon.png">
 <title>에이지트</title>
 <style>
 /* 오르카 테마를 따른다.
@@ -180,6 +181,8 @@ const $=i=>document.getElementById(i),E=(t,c,x)=>{const e=document.createElement
 let T='';try{T=localStorage.t||''}catch{}
 {const qk=new URLSearchParams(location.search).get('k')||'';const hk=location.hash.slice(1);const k=/^[0-9a-f]{48}$/.test(hk)?hk:/^[0-9a-f]{48}$/.test(qk)?qk:'';if(k){T=k;try{localStorage.t=T}catch{}}if(k||qk){const u=new URL(location.href);u.searchParams.delete('k');u.hash='';history.replaceState(0,'',u.pathname+u.search)}}
 const PANEL=!!(window.orca&&orca.plugin)
+// PWA(12-02): 브라우저로 열 때만. 열쇠가 있으면 설치 정보 주소에 실어 홈 화면 앱이 열쇠를 갖고 시작하게
+if(!PANEL){const m=document.createElement('link');m.rel='manifest';m.href='/manifest.webmanifest'+(T?'?k='+T:'');document.head.append(m);if('serviceWorker' in navigator&&(location.protocol==='https:'||/^(127\.0\.0\.1|localhost)$/.test(location.hostname)))navigator.serviceWorker.register('/sw.js').catch(()=>{})}
 if(!PANEL&&new URLSearchParams(location.search).get('glass')!=='0')document.documentElement.classList.add('glass')   // 브라우저에서만 글래스(12-02)
 async function api(p,b){if(PANEL){const r=await orca.plugin.request('at',b===undefined?{path:p}:{path:p,body:b});if(!r.ok)throw Error(r.data&&r.data.error||S.disc);return r.data}
 const r=await fetch('/api/'+p,{method:b===undefined?'GET':'POST',headers:{'x-agenttalk':T,'content-type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
