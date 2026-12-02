@@ -242,6 +242,11 @@ http.createServer(async (q, s) => {
       const S = await import('./setup.mjs'), name = String(body.name || '')
       try {
         if (q.method === 'GET' && !seg[2]) return send(await S.statusData())
+        if (seg[2] === 'star') { // GitHub 별(12-02): 처음 한 번만 묻고, 「예」일 때만 누른다
+          const St = await import('./star.mjs')
+          if (q.method === 'GET') return send({ ask: !St.asked(), url: St.URL })
+          if (q.method === 'POST') return send({ ok: true, ...(await St.answer(!!body.yes)) })
+        }
         if (seg[2] === 'tailscale') { // Tailscale(12-02): 상태·휴대폰에서 열기(serve)·QR·같은 tailnet PC 붙이기
           const T = await import('./tailscale.mjs')
           if (q.method === 'GET' && !seg[3]) return send(await T.status())
