@@ -151,7 +151,7 @@ async function seat(pc, s) {
   log('자리 맡음', s.room, s.name)
   repairRoom(pc, s.room)
   backfillChosen(pc)
-  rooms.set(s.room, { tok, at: Date.now() })
+  rooms.set(s.room, { tok, at: Date.now(), solo: !!s.solo })
   for (let fails = 0; ;) {
     let x
     try { x = await api('GET', `${base}/wait`, { token: tok }); fails = 0 } catch (e) { if (++fails > 5) break; await sleep(3000); continue }
@@ -175,6 +175,7 @@ async function seat(pc, s) {
       else await api('POST', `${base}/say`, { token: tok, body: { text: out.length > MAX_OUT ? out.slice(0, MAX_OUT) + '…' : out, req, src: srcOf(its) } })
       log('차례 처리', s.room, t.texts.length ? `말함 ${out.length}자` : '넘김', t.notes.join(' '))
     } catch (e) { log('올리기 실패', s.room, e.message) }
+    goHome(s.room)
   }
   seats.delete(s.pid); rooms.delete(s.room); if (focus === s.room) focus = null
 }
@@ -182,6 +183,10 @@ async function seat(pc, s) {
 // ---- 피클 카드(선택·승인·인증번호·로그인·원격 브라우저) → 대화방 ----
 const rooms = new Map()   // 대화방 id → {tok, at}: 피클이 들어가 있는 방
 let focus = null, lastSeq = 0, watching = false
+// 단체 방에서 답을 다 올리면 피클의 「일하는 방」을 피클 혼자 있는 방(예: 제로)으로 되돌린다(12-02 유건 「단체 방에서 마지막 대답까지 끝나면 항상 '제로' 방으로 돌아오도록」).
+// 그래야 그 뒤 피클 앱에서 온 글·카드가 단체 방이 아니라 1:1 방에 올라간다. 혼자 있는 방이 없으면 지금처럼 둔다
+const home = () => [...rooms.entries()].filter(([, r]) => r.solo).sort((a, b) => b[1].at - a[1].at)[0]?.[0]
+function goHome(from) { const r = rooms.get(from), h = home(); if (r && !r.solo && h && h !== from) { focus = h; log('제로 방으로 돌아옴', from, '→', h) } }
 const target = () => (focus && rooms.has(focus) ? focus : [...rooms.entries()].sort((a, b) => (b[1].own || 0) - (a[1].own || 0) || b[1].at - a[1].at)[0]?.[0])
 const cardOf = (it) => { const q = it.request || {}; return { id: 'pk-' + it.id, rid: it.id, kind: q.kind || 'card', question: q.question, title: q.title, subject: q.subject, options: q.kind === 'approval' ? (q.approval_options || []).map((x) => ({ id: x, label: APPROVAL[x] || x })) : q.kind === 'login' ? (q.methods || []).map((m, i) => ({ id: m, label: (q.method_names || [])[i] || m })) : q.options, recommended: q.recommended,
   approval_options: undefined, facts: q.facts, site: q.site, service: q.service, password: q.password, state: it.state || 'pending' } }
@@ -400,7 +405,8 @@ async function run() {
   setInterval(() => watchCards(pc), 60000)   // 안전망 폴링(12-02: 15→60초로 늦춤). 실시간은 이벤트 줄기가 'room' 이벤트로 바로 watchCards를 돌린다. PC 상시 연결 시 피클 서버 호출을 4분의 1로 줄임
   setInterval(flushFree, 4000)
   for (;;) {
-    try { const { seats: list, answers } = await api('GET', '/api/pickle'); for (const a of answers || []) answer(pc, a).catch((e) => log('카드 답 처리 실패', e.message)); for (const s of list) if (!seats.has(s.pid)) { seats.set(s.pid, true); api('POST', '/api/desk', { body: { got: [{ room: s.room, pid: s.pid }] } }).catch(() => {}); seat(pc, s) } }
+    try { const { seats: list, answers } = await api('GET', '/api/pickle'); for (const a of answers || []) answer(pc, a).catch((e) => log('카드 답 처리 실패', e.message)); for (const s of list) { const r = rooms.get(s.room); if (r) r.solo = !!s.solo }   // 방 인원이 바뀌면 혼자 있는 방 표시도 따라감
+    for (const s of list) if (!seats.has(s.pid)) { seats.set(s.pid, true); api('POST', '/api/desk', { body: { got: [{ room: s.room, pid: s.pid }] } }).catch(() => {}); seat(pc, s) } }
     catch (e) { log('대화방 서버 연결 실패', e.message) }
     await sleep(3000)
   }
