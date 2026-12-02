@@ -8,7 +8,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import http from 'node:http'
-import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto'
+import { randomBytes, scryptSync, scrypt, timingSafeEqual, createHash } from 'node:crypto'
 
 export const WEB_MUX = '웹 연결'
 const isGuest = (p) => p && p.machine === 'tool' && p.mux === WEB_MUX && p.state !== 'left'
@@ -24,7 +24,8 @@ export function webStore(HOME) {
     read, write,
     // 새 비밀번호: 화면에 한 번만 보여 주고 해시만 남긴다. 예전 로그인은 모두 끊는다
     newPass() { const c = read(), pass = randomBytes(15).toString('base64url'), salt = randomBytes(16).toString('hex'); c.salt = salt; c.hash = scryptSync(pass, salt, 32).toString('hex'); c.sessions = []; write(c); return pass },
-    check(user, pass) { const c = read(); if (!c.hash || !c.salt) return false; const a = Buffer.from(scryptSync(String(pass || ''), c.salt, 32).toString('hex')), b = Buffer.from(c.hash); return String(user || '') === c.user && a.length === b.length && timingSafeEqual(a, b) },
+    // 비밀번호 계산은 서버를 멈추지 않게 비동기로(재검수 중간: 동기 scrypt를 몰아 보내면 서버 전체가 멈춤)
+    async check(user, pass) { const c = read(); if (!c.hash || !c.salt) return false; const h = await new Promise((ok, no) => scrypt(String(pass || '').slice(0, 200), c.salt, 32, (e, k) => (e ? no(e) : ok(k)))); const a = Buffer.from(h.toString('hex')), b = Buffer.from(c.hash); return String(user || '') === c.user && a.length === b.length && timingSafeEqual(a, b) },
     login() { const c = read(), t = randomBytes(32).toString('base64url'); c.sessions = (c.sessions || []).filter((s) => s.exp > Date.now()).slice(-20); c.sessions.push({ h: sha(t), exp: Date.now() + 30 * 86400e3 }); write(c); return t },
     valid(t) { if (!t) return false; const h = sha(t); return (read().sessions || []).some((s) => s.h === h && s.exp > Date.now()) },
     logout(t) { if (!t) return; const c = read(), h = sha(t); c.sessions = (c.sessions || []).filter((s) => s.h !== h); write(c) },
@@ -43,6 +44,7 @@ button{font:inherit;font-weight:600;background:var(--acc);color:var(--accfg);bor
 
 export function startWebGuest({ PORT, HOME, rooms, R, save, bump, pushOrca, owner }) {
   const W = webStore(HOME)
+  let checking = 0   // 동시에 대조하는 로그인 수(2개 넘으면 잠시 뒤 다시)
   const who = () => String(owner() || '방 주인').replace(/님$/, '') + '님'   // 설정 이름에 이미 「님」이 붙어 있어도 한 번만
   const cookie = (q) => { const m = /(?:^|;\s*)ag_s=([A-Za-z0-9_-]+)/.exec(q.headers.cookie || ''); return m ? m[1] : '' }
   const mine = () => [...rooms.values()].filter((r) => R.isChat(r) && !r.archived && r.people.some(isGuest))
@@ -66,7 +68,9 @@ export function startWebGuest({ PORT, HOME, rooms, R, save, bump, pushOrca, owne
       if (seg[0] === 'login') {
         if (q.method === 'POST') {
           // 잠그지 않는다(전체 잠금은 아무나 정상 로그인을 막을 수 있음, 검수 중간). 비밀번호가 무작위 120비트라 대입은 막을 필요가 없고, 틀리면 늦게 답해 시도를 늦춘다
-          if (!W.check(body.user, body.pass)) { await new Promise((k) => setTimeout(k, 1500)); return send(401, page('로그인', loginForm('아이디 또는 비밀번호가 맞지 않습니다.'))) }
+          if (checking >= 2) return send(429, page('로그인', loginForm('로그인 요청이 몰려 있습니다. 잠시 뒤 다시 해 주세요.')))
+          let ok = false; checking++; try { ok = await W.check(body.user, body.pass) } finally { checking-- }
+          if (!ok) { await new Promise((k) => setTimeout(k, 1500)); return send(401, page('로그인', loginForm('아이디 또는 비밀번호가 맞지 않습니다.'))) }
           const t = W.login(); return go('/', { 'set-cookie': `ag_s=${t}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${30 * 86400}` })
         }
         return send(200, page('로그인', loginForm()))

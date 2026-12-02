@@ -47,6 +47,7 @@ export async function apply() {
       fs.mkdirSync(target, { recursive: true }); fs.cpSync(src, target, { recursive: true, force: true, filter: (s) => !SKIP.has(path.basename(s)) })
       for (const f of ['aigit', 'agenttalk']) try { fs.chmodSync(path.join(target, f), 0o755) } catch {}
       fs.writeFileSync(path.join(target, '.aigit-commit'), sha)
+      fs.rmSync(path.join(HOME, 'update-failed.json'), { force: true })   // 새로 받은 판으로 다시 시도
     } catch (e) { if (fs.existsSync(prev)) fs.cpSync(prev, target, { recursive: true, force: true }); throw new Error(`새 판을 넣지 못해 되돌렸습니다: ${e.message}`) }
     const caches = syncPluginCaches(target)   // 이미 떠 있는 옛 플러그인이 새 판을 옛 판으로 되덮지 못하게(검수 높음)
     return { from: info.current, to: { version: version(target), commit: sha }, prev, caches, plugin: await pluginUpdate() }
@@ -79,6 +80,7 @@ function syncPluginCaches(target) {
 
 // 다시 띄운 뒤 새 판이 실제로 떴는지 따로 된 프로세스가 지켜보고, 45초 안에 안 뜨면 .prev로 되돌려 다시 띄운다(검수 중간)
 export function watch({ target, prev, ver, port, restart }) {
-  const code = `const [t,p,v,port,cmd]=process.argv.slice(1);const fs=require('fs'),cp=require('child_process');const end=Date.now()+45000;(async function loop(){try{const r=await fetch('http://127.0.0.1:'+port+'/api/hello');const j=await r.json();if(j.version===v)return}catch{}if(Date.now()<end)return setTimeout(loop,1500);try{fs.cpSync(p,t,{recursive:true,force:true});fs.rmSync(require('path').join(t,'.aigit-commit'),{force:true})}catch{}const c=JSON.parse(cmd||'null');if(c)cp.spawnSync(c[0],c.slice(1),{stdio:'ignore',windowsHide:true})})()`
-  spawn(process.execPath, ['-e', code, target, prev, String(ver), String(port), JSON.stringify(restart || null)], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
+  if (!restart) return   // 자동 실행이 없는 PC는 서버가 나중에(도구가 부를 때) 뜨므로 실패를 판단하지 않는다(재검수 중간)
+  const code = `const [t,p,v,port,cmd,home]=process.argv.slice(1);const fs=require('fs'),cp=require('child_process');const end=Date.now()+45000;(async function loop(){try{const r=await fetch('http://127.0.0.1:'+port+'/api/hello');const j=await r.json();if(j.version===v)return}catch{}if(Date.now()<end)return setTimeout(loop,1500);try{fs.cpSync(p,t,{recursive:true,force:true});fs.rmSync(require('path').join(t,'.aigit-commit'),{force:true});fs.writeFileSync(require('path').join(home,'update-failed.json'),JSON.stringify({version:v,at:Date.now()}))}catch{}const c=JSON.parse(cmd||'null');if(c)cp.spawnSync(c[0],c.slice(1),{stdio:'ignore',windowsHide:true})})()`
+  spawn(process.execPath, ['-e', code, target, prev, String(ver), String(port), JSON.stringify(restart || null), HOME], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
 }
