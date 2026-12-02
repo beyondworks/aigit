@@ -105,7 +105,6 @@ const taken = new Set()   // 차례·듣기가 이미 가져간 글의 seq(따�
 let turn = null   // {sentId, sentSeq, texts:[], notes:[], done, timer, lastAt}
 const strip = (t) => [...String(t).matchAll(/<bubble>([\s\S]*?)<\/bubble>/g)].map((m) => m[1].trim()).filter(Boolean).join('\n') || String(t).replace(/<\/?bubble>/g, '').trim()
 function onEvent(e) {
-  if (e?.event === 'chat' && e.data?.kind === 'responder' && e.data?.state === 'chat_turn_finished') homeDue = Date.now()   // 피클이 일을 마침 → 남은 답을 기록에서 읽고 다 올라가면 제로로(검수 중간: 카드 답·늦은 답 뒤에도)
   if (e.event === 'room' && pcRef) watchCards(pcRef)   // 방이 앞으로 나가면 새 카드·카드 상태를 읽는다
   if (!turn || e.event !== 'chat' || !e.data) return
   const d = e.data
@@ -175,6 +174,7 @@ async function seat(pc, s) {
     try {
       if (!t.texts.length) await api('POST', `${base}/pass`, { token: tok, body: { req } })
       else await api('POST', `${base}/say`, { token: tok, body: { text: out.length > MAX_OUT ? out.slice(0, MAX_OUT) + '…' : out, req, src: srcOf(its) } })
+      if (rooms.get(s.room)) rooms.get(s.room).act = Date.now()
       log('차례 처리', s.room, t.texts.length ? `말함 ${out.length}자` : '넘김', t.notes.join(' '))
     } catch (e) { log('올리기 실패', s.room, e.message) }
     goHome(s.room, t)
@@ -196,14 +196,12 @@ function goHome(from, t) {
   if (asking > 0) return log('제로 방으로 안 돌아감(다른 차례가 줄에 있음)', from, asking)   // 다른 방 차례가 남았으면 그 방 일이 끝난 뒤에
   focus = h; log('제로 방으로 돌아옴', from, '→', h)
 }
-let homeDue = 0, watchedAt = 0
-// 차례 밖에서 끝난 일(카드 답·시간 초과 뒤 늦게 온 답·남긴 작업)도 마지막 대답이 끝나면 돌아오게: 끝 신호 뒤 9초 잠잠하고, 줄에 묻기가 없고, 올릴 혼잣말도 없을 때
-setInterval(() => {
-  if (!homeDue || !focus) return
-  if (watchedAt <= homeDue) { if (!watching && pcRef) watchCards(pcRef); return }   // 끝 신호 뒤에 시작한 기록 읽기가 아직 없으면 지금 읽는다(늦은 답을 놓치지 않게)
-  if (Date.now() - homeDue > 9000 && asking === 0 && !freeQ.length && !flushing) { homeDue = 0; goHome(focus, { ended: 'end', notes: [] }) }
-}, 2000).unref()
-const target = () => (focus && rooms.has(focus) ? focus : [...rooms.entries()].sort((a, b) => (b[1].own || 0) - (a[1].own || 0) || b[1].at - a[1].at)[0]?.[0])
+// 덜 끝난 일(시간 초과·남긴 작업·카드 대기)은 확실한 끝 신호가 없어 추측하지 않는다(검수 세 번째에 방식 바꿈): 그 단체 방에 피클 글·카드가
+// QUIET_MS 동안 안 올라오면 다음 글·카드를 올릴 때 제로로 돌린다. 따로 확인 호출을 하지 않는다(피클 서버 호출 늘리지 않음)
+const touch = (room) => { const r = rooms.get(room); if (r) r.act = Date.now() }   // 그 방에 피클 글·카드를 올린 때
+const QUIET_MS = Number(process.env.PICKLE_QUIET_MS || 30 * 60e3)
+function quietHome() { const r = focus && rooms.get(focus), h = home(); if (r && !r.solo && h && h !== focus && asking === 0 && Date.now() - (r.act || r.at) > QUIET_MS) { log('제로 방으로 돌아옴(단체 방 조용해짐)', focus, '→', h); focus = h } }
+const target = () => (quietHome(),  (focus && rooms.has(focus) ? focus : [...rooms.entries()].sort((a, b) => (b[1].own || 0) - (a[1].own || 0) || b[1].at - a[1].at)[0]?.[0]))
 const cardOf = (it) => { const q = it.request || {}; return { id: 'pk-' + it.id, rid: it.id, kind: q.kind || 'card', question: q.question, title: q.title, subject: q.subject, options: q.kind === 'approval' ? (q.approval_options || []).map((x) => ({ id: x, label: APPROVAL[x] || x })) : q.kind === 'login' ? (q.methods || []).map((m, i) => ({ id: m, label: (q.method_names || [])[i] || m })) : q.options, recommended: q.recommended,
   approval_options: undefined, facts: q.facts, site: q.site, service: q.service, password: q.password, state: it.state || 'pending' } }
 // 피클 답 속 그림·파일(downloads/… → inline_images·inline_files의 첨부 경로)을 받아 대화방 그림(media:)으로 바꾼다.
@@ -309,6 +307,7 @@ async function backfillChosen(pc) {   // 다리를 켰을 때 한 번: 그동안
 async function markChosen(text) { for (const [room, r] of rooms) { try { const x = await api('POST', `/api/rooms/${room}/choose`, { token: r.tok, body: { prompt: text } }); if (x.ok) log('단추 눌림 표시', room, `#${x.n}`) } catch {} } }
 async function upload(pc, p) { try { const { bytes, contentType } = await pc.getAttachment(p); const r = await api('POST', '/api/media', { body: { b64: Buffer.from(bytes).toString('base64'), ext: /png/.test(contentType) ? 'png' : 'jpg' } }); return r.name } catch (e) { log('캡처 못 받음', e.message); return null } }
 async function postCard(pc, room, card, shot) {
+  touch(room)
   const r = rooms.get(room); if (!r) return
   if (shot && !card.screenshot) card.screenshot = await upload(pc, shot)
   if (card.kind === 'browser' && card.state === 'pending' && card.rid) {   // 공식 앱처럼 원격 브라우저 주소를 받아 화면의 「피클 브라우저 열기」로 띄운다(REA 12-01: GET …/live-view → {url})
@@ -344,11 +343,11 @@ async function flushFree() {
   flushing = true
   let out = lines.join('\n\n').trim()
   try { out = await enrich(pcRef, out, used) } catch (e) { log('그림 바꾸기 실패', e.message) } finally { flushing = false }
-  api('POST', `/api/rooms/${room}/aside`, { token: r.tok, body: { text: out.length > MAX_OUT ? out.slice(0, MAX_OUT) + '…' : out, src: srcOf(used) } })
+  touch(room); api('POST', `/api/rooms/${room}/aside`, { token: r.tok, body: { text: out.length > MAX_OUT ? out.slice(0, MAX_OUT) + '…' : out, src: srcOf(used) } })
     .then(() => log('피클 혼잣말 올림', room, `${lines.length}건`)).catch((e) => log('혼잣말 올리기 실패', e.message))
 }
 async function watchCards(pc) {
-  if (watching || !ROOM) return; watching = true; const startedAt = Date.now()
+  if (watching || !ROOM) return; watching = true
   try {
     const d = await pc.getHistoryDelta(ROOM, { afterSeq: lastSeq, limit: 200 })
     for (const it of d.items || []) {
@@ -361,7 +360,6 @@ async function watchCards(pc) {
       await postCard(pc, room, cardOf(it), it.request?.screenshot)
     }
     for (const c of d.card_states || []) { const room = posted.get(c.id); if (room) await postCard(pc, room, { id: 'pk-' + c.id, kind: 'card', state: c.state }) }
-    watchedAt = startedAt   // 이 읽기를 시작한 때(제로 복귀는 끝 신호 뒤에 시작한 읽기가 끝난 다음에만)
   } catch (e) { log('카드 읽기 실패', e.message) } finally { watching = false }
 }
 // 방 주인이 화면에서 누른 답 → 피클. 공식 앱과 같은 카드 답(REA 12-01: POST /api/chat/requests/{id}/answer)을 먼저 쓰고, 실패하면 글로 답한다
@@ -384,7 +382,7 @@ async function answer(pc, a) {
       if (r0) await api('POST', `/api/rooms/${a.room}/card`, { token: r0.tok, body: { id: a.card, kind: a.kind, state: 'answered' } }).catch(() => {})
       const t = await wait
       const out = [await enrich(pc, t.texts.join('\n\n'), await itemsFor(pc, t.seqs || [])), ...t.notes.filter((n) => !n.startsWith('(피클 답이'))].filter(Boolean).join('\n\n').trim()
-      if (out && r0) await api('POST', `/api/rooms/${a.room}/aside`, { token: r0.tok, body: { text: out.slice(0, MAX_OUT) } }).catch((e) => log('답 올리기 실패', e.message))
+      if (out && r0) touch(a.room), await api('POST', `/api/rooms/${a.room}/aside`, { token: r0.tok, body: { text: out.slice(0, MAX_OUT) } }).catch((e) => log('답 올리기 실패', e.message))
       return watchCards(pc)
     } catch (e) { wait.stop(); if (!e.quiet) log('공식 카드 답 실패, 글로 답함', e.message) }
   }
@@ -396,7 +394,7 @@ async function answer(pc, a) {
   if (r) {
     if (a.action !== 'text') await api('POST', `/api/rooms/${a.room}/card`, { token: r.tok, body: { id: a.card, kind: a.kind, state: 'answered' } }).catch(() => {})
     const out = [await enrich(pc, t.texts.join('\n\n'), await itemsFor(pc, t.seqs || [])), ...t.notes].filter(Boolean).join('\n\n').trim()
-    if (out) await api('POST', `/api/rooms/${a.room}/aside`, { token: r.tok, body: { text: out.slice(0, MAX_OUT) } }).catch((e) => log('답 올리기 실패', e.message))
+    if (out) touch(a.room), await api('POST', `/api/rooms/${a.room}/aside`, { token: r.tok, body: { text: out.slice(0, MAX_OUT) } }).catch((e) => log('답 올리기 실패', e.message))
   }
   watchCards(pc)
 }
