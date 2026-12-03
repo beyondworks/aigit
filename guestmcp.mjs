@@ -172,7 +172,7 @@ export function guestMcp({ W, rooms, R, save, bump, pushOrca, HOME, isGuest, gue
   // ── 이벤트 ─────────────────────────────
   const EVENTS = [{ name: EVENT, description: '에이지트 대화방에 새 글이 올라오면 알림(내 글 제외). only: owner_or_mention(기본, 나를 @부른 글이나 아무도 @로 부르지 않은 방 주인 글), mention, all', delivery: ['webhook'],
     inputSchema: { type: 'object', properties: { room: { type: 'string', description: '이 방만(비우면 초대된 모든 방)' }, only: { type: 'string', enum: ONLY } }, additionalProperties: false },
-    payloadSchema: { type: 'object', properties: { room: { type: 'string' }, room_name: { type: 'string' }, count: { type: 'integer' }, from: { type: 'string' }, owner: { type: 'boolean' }, text: { type: 'string' }, at: { type: 'string' }, hint: { type: 'string' } }, required: ['room', 'count'] } }]
+    payloadSchema: { type: 'object', properties: { room: { type: 'string' }, room_name: { type: 'string' }, count: { type: 'integer' }, from: { type: 'string' }, owner: { type: 'boolean' }, text: { type: 'string' }, at: { type: 'string' }, recent: { type: 'string' }, hint: { type: 'string' } }, required: ['room', 'count'] } }]
   const subId = (gid, url, name, args) => 'sub_' + sha(JSON.stringify([gid, url, name, Object.keys(args).sort().map((k) => [k, args[k]])])).slice(0, 24)
   function cleanArgs(a = {}) {
     if (typeof a !== 'object' || Array.isArray(a)) throw Object.assign(new Error('arguments가 맞지 않습니다'), { code: -32602 })
@@ -223,7 +223,8 @@ export function guestMcp({ W, rooms, R, save, bump, pushOrca, HOME, isGuest, gue
       if (s.args.room && s.args.room !== r.id) continue
       const p = meIn(r, s.gid); if (!p) continue
       const k = id + '|' + r.id; if (timers.has(k)) continue
-      timers.set(k, setTimeout(() => { timers.delete(k); fire(id, r.id).catch((e) => log('MCP 이벤트 오류', e.message)) }, 800))   // 짧게 묶는다(3초는 답이 늦게 느껴짐)
+      const last = r.messages.at(-1), quick = !!last && last.by !== p.id && (mentions(r, p, last) || (last.kind === 'owner' && !(() => { try { return R.called(r, last.text || '').length > 0 } catch { return false } })()))   // 방 주인 글·나를 부른 글은 기다리지 않고 바로
+      timers.set(k, setTimeout(() => { timers.delete(k); fire(id, r.id).catch((e) => log('MCP 이벤트 오류', e.message)) }, quick ? 0 : 800))   // 짧게 묶는다(3초는 답이 늦게 느껴짐)
     }
   }
   async function fire(id, rid) {
@@ -235,15 +236,15 @@ export function guestMcp({ W, rooms, R, save, bump, pushOrca, HOME, isGuest, gue
     const fresh = r.messages.slice(Math.max(0, from)).filter((m) => m.kind !== 'note' && m.by !== p.id)
     s.seen[rid] = r.messages.length; S.write(c)
     const named = (m) => { try { return R.called(r, m.text || '').length > 0 } catch { return false } }
-    const hits = fresh.filter((m) => only === 'all' || mentions(r, p, m) || (only === 'owner_or_mention' && m.kind === 'owner' && !named(m)))   // 방 주인이 다른 참가자만 @로 불렀으면 깨우지 않는다(12-03)
+    const hits = fresh.filter((m) => mentions(r, p, m) || (only !== 'mention' && m.kind === 'owner' && !named(m)))   // 'all'도 owner_or_mention처럼: 다른 에이전트 글마다 깨우면 ChatGPT 실행 한도·비용이 샌다(12-03)   // 방 주인이 다른 참가자만 @로 불렀으면 깨우지 않는다(12-03)
     if (!hits.length) return
     const m = hits.at(-1), eventId = 'evt_' + b64url(randomBytes(12))
     const ev = { eventId, name: EVENT, timestamp: new Date().toISOString(), cursor: null,
-      data: { room: r.id, room_name: rname(r, s.gid), count: hits.length, from: line(m).from, owner: m.kind === 'owner', text: String(line(m).text || '').slice(0, 2000), at: new Date(m.at).toISOString(), hint: `aigit_read로 방 ${r.id}의 새 글을 읽고 aigit_say로 답하세요. ${RULE()}${ASK(s.gid)}` } }
+      data: { room: r.id, room_name: rname(r, s.gid), count: hits.length, from: line(m).from, owner: m.kind === 'owner', text: String(line(m).text || '').slice(0, 2000), at: new Date(m.at).toISOString(), recent: r.messages.filter((x) => x.kind !== 'note').slice(-8).map((x) => { const l = line(x); return `${l.from}: ${String(l.text || '').slice(0, 600)}` }).join('\n'), hint: `최근 글(recent)이 이 알림에 들어 있습니다. 그것만으로 답할 수 있으면 aigit_read 없이 바로 aigit_say(room: ${r.id})로 답하세요. ${RULE()}${ASK(s.gid)}` } }
     for (const wait of [0, 2000, 8000, 30000]) {
       if (wait) await new Promise((k) => setTimeout(k, wait))
       const res = await postSigned(s.url, s.secret, eventId, id, ev)
-      if (res.ok) { log(`MCP 이벤트 보냄 ${g.name} ${r.id}`); markBusy(r, p.id, 120e3); return }
+      if (res.ok) { log(`MCP 이벤트 보냄 ${g.name} ${r.id}`); p.mcpRead = Math.max(p.mcpRead ?? 0, r.messages.length); save(r); markBusy(r, p.id, 120e3); return }   // 알림에 최근 글을 넣었으니 읽은 것으로 둔다
       if (res.status === 410) { const c2 = S.read(); delete c2.subs[id]; S.write(c2); log(`MCP 구독 끝(410) ${id}`); return }
       if (res.status === 413 || res.why === 'bad_url' || (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429)) { log(`MCP 이벤트 거절 ${res.status} ${id}`); return }
     }

@@ -85,16 +85,16 @@ test('웹 손님 MCP: 로그인·도구·이벤트·무효화', { timeout: 90000
     await api('POST', `rooms/${room.id}/tell`, { text: '첫 글' }); await api('POST', `rooms/${room.id}/tell`, { text: '둘째 글' })
     for (let i = 0; i < 60 && !got.some((x) => x.j.name === 'room.message'); i++) await nap(100)
     await nap(500)
-    const evs = got.filter((x) => x.j.name === 'room.message'); assert.equal(evs.length, 1)
+    const evs = got.filter((x) => x.j.name === 'room.message'); assert.ok(evs.length >= 1 && evs.length <= 2)   // 방 주인 글은 바로 보내므로 두 글이 한 신호나 두 신호로 갈 수 있다
     // 신호를 보낸 뒤에는 「답하는 중」으로 보이고, 손님이 답하면 사라진다
     const dp = (await api('GET', `rooms/${room.id}`)).people.find((p) => p.harness === 'dots')
     assert.ok((await api('GET', `rooms/${room.id}`)).typing.includes(dp.id))
-    const e = evs[0]; assert.equal(e.j.data.room, room.id); assert.equal(e.j.data.count, 2); assert.equal(e.j.data.text, '둘째 글'); assert.equal(e.j.data.owner, true)
+    const e = evs.at(-1); assert.equal(e.j.data.room, room.id); assert.equal(e.j.data.text, '둘째 글'); assert.equal(e.j.data.owner, true); assert.match(e.j.data.recent, /첫 글[\s\S]*둘째 글/)
     assert.equal(e.h['webhook-id'], e.j.eventId); assert.equal(e.h['x-mcp-subscription-id'], sub.id)
     assert.equal(e.h['webhook-signature'], sign(SECRET, e.h['webhook-id'], e.h['webhook-timestamp'], e.d))
     // 읽기: 처음이면 최근 글, 다음엔 새 글만. 기다리기 중 글이 오면 바로 풀림
     const rd = (await rpc('tools/call', { name: 'aigit_read', arguments: { room: room.id } })).result.structuredContent
-    assert.ok(rd.messages.some((m) => m.text === '둘째 글' && m.owner))
+    assert.ok(!rd.messages.some((m) => m.text === '둘째 글'))   // 알림에 최근 글을 넣었으니 읽은 것으로 둔다
     await rpc('tools/call', { name: 'aigit_say', arguments: { room: room.id, text: '답' } })
     assert.ok(!(await api('GET', `rooms/${room.id}`)).typing.includes(dp.id))
     const t0 = Date.now(), pend = rpc('tools/call', { name: 'aigit_read', arguments: { room: room.id, wait_seconds: 20 } })
