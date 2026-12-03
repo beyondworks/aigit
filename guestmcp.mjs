@@ -323,6 +323,8 @@ export function guestMcp({ W, rooms, R, save, bump, pushOrca, HOME, isGuest, gue
         if (m.method === 'initialize') return ok({ protocolVersion: ['2025-06-18', '2025-03-26', '2024-11-05'].includes(pr.protocolVersion) ? pr.protocolVersion : '2025-06-18', capabilities: { tools: {}, events: {} }, serverInfo: { name: 'aigit', version: '1' }, instructions: RULE() + ASK(me.gid) }), true
         if (m.method === 'ping') return ok({}), true
         if (m.method === 'tools/list') return ok({ tools: TOOLS }), true
+        if (m.method !== 'tools/call') log(`MCP 요청 ${me.gid} ${String(m.method).slice(0, 40)}`)
+        if (m.method === 'tools/call') log(`MCP 도구 ${me.gid} ${String(pr.name).slice(0, 40)}`)
         if (m.method === 'tools/call') { const out = await call(me.gid, pr.name, pr.arguments || {}); return ok({ content: [{ type: 'text', text: JSON.stringify(out) }], structuredContent: out }), true }
         if (m.method === 'events/list') return ok({ events: EVENTS }), true
         if (m.method === 'events/subscribe') return ok(await subscribe(me.gid, pr)), true
