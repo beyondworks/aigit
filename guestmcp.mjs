@@ -83,6 +83,14 @@ export function guestMcp({ W, rooms, R, save, bump, pushOrca, HOME, isGuest, gue
   const codes = new Map()        // 인가 코드(메모리, 5분)
   const waits = new Set()        // aigit_read 기다림
   const timers = new Map()       // 구독·방별 묶어 보내기
+  const busy = new Map()         // 방 id → (참가자 id → 답하는 중 표시 끝 시각). 이벤트를 보낸 뒤 답이 오거나 2분이 지날 때까지 「답하는 중」으로 보인다(12-03)
+  function markBusy(r, pid, ms) {
+    const m = busy.get(r.id) || new Map(); if (ms) m.set(pid, now() + ms); else m.delete(pid)
+    if (m.size) busy.set(r.id, m); else busy.delete(r.id)
+    if (ms) setTimeout(() => { const x = busy.get(r.id); if (x && x.get(pid) <= now()) { x.delete(pid); if (!x.size) busy.delete(r.id); bump(r) } }, ms + 100)
+    bump(r)
+  }
+  const busyOf = (r) => { const m = busy.get(r.id); return m ? [...m].filter(([, t]) => t > now()).map(([id]) => id) : [] }
   const guest = (gid) => W.read().guests.find((g) => g.id === gid && W.ready(g))
   const live = (t) => { const g = t && guest(t.gid); return g && g.salt === t.salt ? g : null }   // 비밀번호를 바꾸면 무효
 
@@ -130,7 +138,7 @@ export function guestMcp({ W, rooms, R, save, bump, pushOrca, HOME, isGuest, gue
     }
     if (name === 'aigit_say') {
       const [r, p] = room(gid, a.room), text = String(a.text || '').trim().slice(0, 8000); if (!text) throw new Error('글이 비었습니다')
-      R.chatPost(r, p, text, { wake: false }); p.mcpRead = r.messages.length; p.webRead = r.messages.length; save(r); bump(r); pushOrca(r)
+      R.chatPost(r, p, text, { wake: false }); p.mcpRead = r.messages.length; p.webRead = r.messages.length; save(r); busy.get(r.id)?.delete(p.id); bump(r); pushOrca(r)
       return { ok: true, room: r.id }
     }
     throw new Error('없는 도구입니다')
@@ -180,7 +188,7 @@ export function guestMcp({ W, rooms, R, save, bump, pushOrca, HOME, isGuest, gue
     if (c.subs[id] && c.subs[id].gid === gid) { delete c.subs[id]; S.write(c) }
     return {}
   }
-  // 방이 바뀌면(서버 bump) 부른다. 기다리는 aigit_read를 풀고, 구독마다 새 글을 3초 묶어 이벤트 하나로 보낸다
+  // 방이 바뀌면(서버 bump) 부른다. 기다리는 aigit_read를 풀고, 구독마다 새 글을 0.8초 묶어 이벤트 하나로 보낸다. 웹 손님이 신호를 받고 답하는 중이면 server view의 typing에 함께 보인다
   function notify(r) {
     for (const w of [...waits]) if (w.r === r) { waits.delete(w); clearTimeout(w.t); w.k() }
     if (!R.isChat(r) || r.archived) return
@@ -190,7 +198,7 @@ export function guestMcp({ W, rooms, R, save, bump, pushOrca, HOME, isGuest, gue
       if (s.args.room && s.args.room !== r.id) continue
       const p = meIn(r, s.gid); if (!p) continue
       const k = id + '|' + r.id; if (timers.has(k)) continue
-      timers.set(k, setTimeout(() => { timers.delete(k); fire(id, r.id).catch((e) => log('MCP 이벤트 오류', e.message)) }, 3000))
+      timers.set(k, setTimeout(() => { timers.delete(k); fire(id, r.id).catch((e) => log('MCP 이벤트 오류', e.message)) }, 800))   // 짧게 묶는다(3초는 답이 늦게 느껴짐)
     }
   }
   async function fire(id, rid) {
@@ -209,7 +217,7 @@ export function guestMcp({ W, rooms, R, save, bump, pushOrca, HOME, isGuest, gue
     for (const wait of [0, 2000, 8000, 30000]) {
       if (wait) await new Promise((k) => setTimeout(k, wait))
       const res = await postSigned(s.url, s.secret, eventId, id, ev)
-      if (res.ok) { log(`MCP 이벤트 보냄 ${g.name} ${r.id}`); return }
+      if (res.ok) { log(`MCP 이벤트 보냄 ${g.name} ${r.id}`); markBusy(r, p.id, 120e3); return }
       if (res.status === 410) { const c2 = S.read(); delete c2.subs[id]; S.write(c2); log(`MCP 구독 끝(410) ${id}`); return }
       if (res.status === 413 || res.why === 'bad_url' || (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429)) { log(`MCP 이벤트 거절 ${res.status} ${id}`); return }
     }
@@ -301,5 +309,5 @@ export function guestMcp({ W, rooms, R, save, bump, pushOrca, HOME, isGuest, gue
     }
     return false
   }
-  return { handle, notify, fire, _codes: codes }
+  return { handle, notify, fire, busyOf, _codes: codes }
 }
