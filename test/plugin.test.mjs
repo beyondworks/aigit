@@ -77,6 +77,14 @@ test('플러그인 열쇠: 예약 이름·남의 이름 거부, 플러그인 방
     // 방 주인이 다시 초대하면 기존 웹 손님 자리를 되살린다
     assert.equal((await call(own, 'POST', `rooms/${webRoom.id}/add`, { who: [{ machine: 'web', key: 'web:keyring' }] })).j.added, 1)
     assert.equal((await call(own, 'GET', `rooms/${webRoom.id}`)).j.people.find((p) => p.id === kr.id).state, 'joined')
+    // 닷츠·그록봇 웹 손님(12-03): 방 주인은 더해서 초대할 수 있고, 플러그인은 그 이름·아이콘을 쓸 수 없다
+    for (const [id, nm] of [['dots', '닷츠 (웹)'], ['grok', '그록봇 (웹)']]) {
+      assert.equal((await call(own, 'POST', 'setup/web/guest', { id })).status, 200)
+      const rr = (await call(own, 'POST', 'rooms', { kind: 'chat', who: [{ machine: 'web', key: 'web:' + id }] })).j
+      assert.equal(rr.people.find((p) => p.harness === id)?.name, nm)
+      assert.equal((await call(plug, 'POST', 'rooms', { kind: 'chat', who: [{ machine: 'tool', name: nm }] })).status, 400)
+      assert.equal((await call(plug, 'POST', 'rooms', { kind: 'chat', who: [{ machine: 'tool', name: 'X - ' + id, harness: id }] })).j.people[0].harness, 'tool')
+    }
   } finally { s.kill(); await nap(200); fs.rmSync(H, { recursive: true, force: true }) }
 })
 
