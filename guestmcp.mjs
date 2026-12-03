@@ -225,8 +225,10 @@ export function guestMcp({ W, rooms, R, save, bump, pushOrca, HOME, isGuest, gue
   // 처리했으면 true. page(title, body)는 웹 손님 화면의 틀
   async function handle(q, s, u, page) {
     const p = u.pathname, b = base()
-    if (p === '/.well-known/oauth-protected-resource' || p === '/.well-known/oauth-protected-resource/mcp') { json(s, 200, { resource: b + '/mcp', authorization_servers: [b], scopes_supported: ['aigit'], bearer_methods_supported: ['header'] }); return true }
-    if (p === '/.well-known/oauth-authorization-server' || p === '/.well-known/openid-configuration') { json(s, 200, meta()); return true }
+    if (p.startsWith('/.well-known/') || p.startsWith('/mcp/.well-known/') || p.startsWith('/oauth/') || p === '/mcp') log(`MCP 접속 ${q.method} ${p}`)   // 경로만(질의 문자열·토큰은 남기지 않음)
+    if (p.startsWith('/.well-known/oauth-protected-resource')) { json(s, 200, { resource: b + '/mcp', authorization_servers: [b], scopes_supported: ['aigit'], bearer_methods_supported: ['header'] }); return true }
+    if (p.startsWith('/.well-known/oauth-authorization-server') || p.startsWith('/.well-known/openid-configuration') || p === '/mcp/.well-known/openid-configuration' || p === '/mcp/.well-known/oauth-authorization-server') { json(s, 200, meta()); return true }   // RFC 8414 경로 끼움 형식(…/mcp)도 받는다
+    if (p.startsWith('/.well-known/')) { json(s, 404, { error: 'not_found' }); return true }   // 모르는 .well-known은 로그인 화면으로 넘기지 않는다
     if (p === '/oauth/register' && q.method === 'POST') {
       let o = {}; try { o = JSON.parse(await readBody(q, 20000)) } catch { json(s, 400, { error: 'invalid_client_metadata' }); return true }
       const uris = Array.isArray(o.redirect_uris) ? o.redirect_uris.map(String).filter((x) => x.length <= 500 && okUrl(x)).slice(0, 5) : []
