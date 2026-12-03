@@ -12,9 +12,10 @@ const PORT = Number(process.env.AGENTTALK_PORT || 48610)
 const HTTPS = PORT, HTTP = PORT + 10   // tailnet 쪽 포트(https가 막힌 tailnet이면 http로). PORT+1은 원격 다리가 쓴다
 const CANDIDATES = { darwin: ['/Applications/Tailscale.app/Contents/MacOS/Tailscale', '/usr/local/bin/tailscale', '/opt/homebrew/bin/tailscale'], win32: ['C:\\Program Files\\Tailscale\\tailscale.exe'], linux: ['/usr/bin/tailscale', '/usr/sbin/tailscale', '/usr/local/bin/tailscale'] }
 
+// 맥 Tailscale 앱 실행 파일은 launchd(백그라운드)에서 부르면 GUI를 띄우려다 실패해 빈 출력을 낸다. TAILSCALE_BE_CLI=1이면 명령줄 도구로 동작한다(12-03)
 function run(cmd, args, ms = 15000) {
   return new Promise((ok) => {
-    let c; try { c = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }) } catch (e) { return ok({ code: -1, out: '', err: e.message }) }
+    let c; try { c = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, TAILSCALE_BE_CLI: '1' } }) } catch (e) { return ok({ code: -1, out: '', err: e.message }) }
     let out = '', err = ''; const t = setTimeout(() => { c.kill(); ok({ code: -1, out, err: err + ' 시간 초과' }) }, ms)
     c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (err += d))
     c.on('error', (e) => { clearTimeout(t); ok({ code: -1, out, err: e.message }) }); c.on('close', (code) => { clearTimeout(t); ok({ code, out, err }) })
