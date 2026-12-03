@@ -50,7 +50,19 @@ test('웹 손님 MCP: 로그인·도구·이벤트·무효화', { timeout: 90000
     const rpc = async (method, params, t = tok.access_token) => { const r = await fetch(B + '/mcp', { method: 'POST', headers: { authorization: 'Bearer ' + t, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }) }); return r.status === 200 ? r.json() : { status: r.status } }
     const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } })
     assert.ok(init.result.capabilities.events); assert.ok(init.result.capabilities.tools)
-    assert.deepEqual((await rpc('tools/list')).result.tools.map((t) => t.name), ['aigit_rooms', 'aigit_read', 'aigit_say'])
+    assert.deepEqual((await rpc('tools/list')).result.tools.map((t) => t.name), ['aigit_rooms', 'aigit_read', 'aigit_say', 'aigit_profile'])
+    assert.match(init.result.instructions, /aigit_profile/)
+    // 이름·아바타: 에이전트가 알려 준 원래 이름·사진을 그대로 쓴다. 주인 같은 이름·PNG/JPG가 아닌 파일은 거절
+    const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4a10000000049454e44ae426082', 'hex')
+    const img = http.createServer((q, s) => { if (q.url === '/a.png') { s.writeHead(200, { 'content-type': 'image/png' }); return s.end(PNG) } if (q.url === '/go') { s.writeHead(302, { location: '/a.png' }); return s.end() } s.writeHead(200); s.end('not an image') }).listen(0, '127.0.0.1'); await nap(100)
+    const IMG = `http://127.0.0.1:${img.address().port}`
+    assert.equal((await rpc('tools/call', { name: 'aigit_profile', arguments: { name: '주최자' } })).result.isError, true)
+    assert.equal((await rpc('tools/call', { name: 'aigit_profile', arguments: { name: '닷', avatar_url: IMG + '/x.txt' } })).result.isError, true)
+    const pf = (await rpc('tools/call', { name: 'aigit_profile', arguments: { name: '루미', avatar_url: IMG + '/go' } })).result.structuredContent
+    assert.deepEqual(pf, { ok: true, name: '루미', avatar: true }); img.close()
+    const rv = await api('GET', `rooms/${room.id}`); assert.ok(rv.people.some((p) => p.harness === 'dots' && p.name === '루미'))
+    const pr = (await api('GET', 'rooms')).profiles['web:dots']; assert.equal(pr.name, '루미'); assert.match(pr.avatar, /\.png$/)
+    assert.doesNotMatch((await rpc('initialize', { protocolVersion: '2025-06-18' })).result.instructions, /aigit_profile/)
     const rooms = (await rpc('tools/call', { name: 'aigit_rooms', arguments: {} })).result.structuredContent.rooms
     assert.deepEqual(rooms.map((x) => x.room), [room.id])   // 초대된 방만
     const bad = (await rpc('tools/call', { name: 'aigit_read', arguments: { room: other.id } })).result; assert.equal(bad.isError, true)
