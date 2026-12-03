@@ -34,9 +34,14 @@ function publicIp(ip) {
     const [a, b] = ip.split('.').map(Number)
     return !(a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) || (a === 100 && b >= 64 && b <= 127) || a >= 224)
   }
+  // IPv6는 공개 유니캐스트(2000::/3)만 받는다. ::ffff:7f00:1 같은 IPv4 대응 주소·::a.b.c.d·6to4(2002::)·Teredo(2001:0::)·문서용(2001:db8::)은 안에 사설 IPv4를 숨길 수 있어 막는다(재검수 높음)
+  if (!net.isIPv6(ip)) return false
   const x = ip.toLowerCase()
-  if (x.startsWith('::ffff:')) return publicIp(x.slice(7))
-  return !(x === '::1' || x === '::' || /^f[cd]/.test(x) || /^fe[89ab]/.test(x) || x.startsWith('ff') || x.startsWith('64:ff9b:'))
+  if (x.startsWith(':') || x.includes('.')) return false
+  const h = x.split(':'), first = parseInt(h[0], 16), second = parseInt(h[1] || '0', 16)
+  if (!(first >= 0x2000 && first <= 0x3fff)) return false
+  if (first === 0x2002 || (first === 0x2001 && (second === 0 || second === 0xdb8))) return false
+  return true
 }
 function okUrl(s) {
   let u; try { u = new URL(s) } catch { return null }
@@ -215,7 +220,7 @@ export function guestMcp({ W, rooms, R, save, bump, pushOrca, HOME, isGuest, gue
   async function readBody(q, max = 200000) { const bs = []; let n = 0; for await (const d of q) { bs.push(d); n += d.length; if (n > max) throw Object.assign(new Error('too large'), { st: 413 }) } return Buffer.concat(bs).toString('utf8') }
   const json = (s, c, o, h = {}) => { s.writeHead(c, { 'content-type': 'application/json', 'cache-control': 'no-store', ...h }); s.end(JSON.stringify(o)) }
   const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch])
-  let checking = 0, regs = []
+  let checking = 0
 
   // 처리했으면 true. page(title, body)는 웹 손님 화면의 틀
   async function handle(q, s, u, page) {
@@ -226,7 +231,6 @@ export function guestMcp({ W, rooms, R, save, bump, pushOrca, HOME, isGuest, gue
       let o = {}; try { o = JSON.parse(await readBody(q, 20000)) } catch { json(s, 400, { error: 'invalid_client_metadata' }); return true }
       const uris = Array.isArray(o.redirect_uris) ? o.redirect_uris.map(String).filter((x) => x.length <= 500 && okUrl(x)).slice(0, 5) : []
       if (!uris.length) { json(s, 400, { error: 'invalid_redirect_uri' }); return true }
-      regs = regs.filter((t) => t > now() - 3600e3); if (regs.length >= 20) { json(s, 429, { error: 'too_many_requests' }); return true }; regs.push(now())   // 등록은 시간당 20개(검수 중간)
       const c = S.read(), id = 'cl_' + b64url(randomBytes(12))
       const used = new Set(Object.values(c.tokens).filter((t) => t.exp > now()).map((t) => t.client))   // 토큰이 살아 있는 클라이언트는 밀어내지 않는다
       const spare = Object.keys(c.clients).filter((x) => !used.has(x)).sort((x, y) => c.clients[x].at - c.clients[y].at)

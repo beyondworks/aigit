@@ -57,7 +57,7 @@ test('웹 손님 MCP: 로그인·도구·이벤트·무효화', { timeout: 90000
     assert.equal((await rpc('events/list')).result.events[0].name, 'room.message')
 
     // 검수 높음: IP를 그대로 쓴 내부 주소·내부 이름은 웹훅으로 받지 않음
-    for (const url of ['https://127.0.0.2:9/x', 'https://10.0.0.1/x', 'https://[::1]/x', 'https://100.87.1.1/x', 'https://[fe90::1]/x', 'https://localhost/x', 'https://a.tailnet.ts.net/x'])
+    for (const url of ['https://127.0.0.2:9/x', 'https://10.0.0.1/x', 'https://[::1]/x', 'https://100.87.1.1/x', 'https://[fe90::1]/x', 'https://[::ffff:127.0.0.1]:9/x', 'https://[::ffff:a9fe:a9fe]/x', 'https://[0:0:0:0:0:ffff:7f00:1]/x', 'https://[::127.0.0.1]/x', 'https://[2002:7f00:1::1]/x', 'https://[2001:0:0:0::1]/x', 'https://localhost/x', 'https://a.tailnet.ts.net/x'])
       assert.equal((await rpc('events/subscribe', { name: 'room.message', arguments: {}, delivery: { mode: 'webhook', url, secret: SECRET }, cursor: null })).error.code, -32602, url)
     // 구독: 짧은 secret 거절, 정상은 확인 요청 통과
     assert.equal((await rpc('events/subscribe', { name: 'room.message', arguments: {}, delivery: { mode: 'webhook', url: HOOK, secret: 'whsec_AAAA' }, cursor: null })).error.code, -32602)
