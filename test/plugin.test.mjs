@@ -97,3 +97,12 @@ test('chatAdd matcher: 웹 손님과 플러그인 참가자는 이름이 같아�
   assert.equal(r.people.length, 2)
   assert.equal(r.people[0].state, 'left')
 })
+
+test('웹 손님 글: @로 부른 참가자만 깨우고, 서로 부르기는 HOPS에서 멈춘다(12-03)', () => {
+  const r = R.newChat({ who: [{ name: '카맥 - x', machine: 'orca', orca: 'a' }, { name: '이음 - y', machine: 'orca', orca: 'b' }] }); const [k, y] = r.people
+  const g = R.chatAdd(r, { key: 'tool:닷츠 (웹)', name: '닷츠 (웹)', machine: 'tool', harness: 'dots', mux: '웹 연결' }, () => false)
+  R.chatPost(r, g, '그냥 한 말', { wake: 'hops' }); assert.equal(r.turn, null)
+  R.chatPost(r, g, '@카맥 확인해 줘', { wake: 'hops' }); assert.equal(r.turn, k.id); assert.ok(!(r.active || {})[y.id])
+  const before = r.hops; for (let i = 0; i < 20; i++) R.chatPost(r, g, '@카맥 또', { wake: 'hops' })
+  assert.ok(r.hops <= R.HOPS && r.hops >= before)
+})

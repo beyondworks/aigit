@@ -112,7 +112,7 @@ export function startWebGuest({ PORT, HOME, rooms, R, save, bump, pushOrca, owne
         if (q.method === 'POST' && seg[2] === 'say') {
           const text = String(body.text || '').trim().slice(0, 8000); if (!text) return go(`/r/${r.id}`)
           if (body.req && body.req === p.lastReq) return go(`/r/${r.id}#end`)   // 같은 글을 두 번 보내면 한 번만
-          R.chatPost(r, p, text, { wake: false });   // 공개 쪽 글로 이 PC의 에이전트(권한이 큰 Claude 등)를 깨우지 않는다(검수 중간). 다른 참가자는 방 주인이 부를 때 이 글을 참고로 본다
+          R.chatPost(r, p, text, { wake: 'hops' });   // 웹 손님 글은 @로 부른 참가자만, 에이전트끼리와 같은 횟수 제한 안에서 깨운다(12-03 유건님). 깨어난 쪽은 손님 글을 참고 자료로만 본다
            p.lastReq = body.req || null; p.webRead = r.messages.length; save(r); bump(r); pushOrca(r); return go(`/r/${r.id}#end`)
         }
         const from = p.webRead ?? 0, shown = r.messages.slice(-60), start = r.messages.length - shown.length
