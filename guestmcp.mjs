@@ -170,7 +170,7 @@ export function guestMcp({ W, rooms, R, save, bump, pushOrca, HOME, isGuest, gue
   }
 
   // ── 이벤트 ─────────────────────────────
-  const EVENTS = [{ name: EVENT, description: '에이지트 대화방에 새 글이 올라오면 알림(내 글 제외). only: owner_or_mention(기본, 방 주인 글이나 나를 @부른 글), mention, all', delivery: ['webhook'],
+  const EVENTS = [{ name: EVENT, description: '에이지트 대화방에 새 글이 올라오면 알림(내 글 제외). only: owner_or_mention(기본, 나를 @부른 글이나 아무도 @로 부르지 않은 방 주인 글), mention, all', delivery: ['webhook'],
     inputSchema: { type: 'object', properties: { room: { type: 'string', description: '이 방만(비우면 초대된 모든 방)' }, only: { type: 'string', enum: ONLY } }, additionalProperties: false },
     payloadSchema: { type: 'object', properties: { room: { type: 'string' }, room_name: { type: 'string' }, count: { type: 'integer' }, from: { type: 'string' }, owner: { type: 'boolean' }, text: { type: 'string' }, at: { type: 'string' }, hint: { type: 'string' } }, required: ['room', 'count'] } }]
   const subId = (gid, url, name, args) => 'sub_' + sha(JSON.stringify([gid, url, name, Object.keys(args).sort().map((k) => [k, args[k]])])).slice(0, 24)
@@ -234,7 +234,8 @@ export function guestMcp({ W, rooms, R, save, bump, pushOrca, HOME, isGuest, gue
        only = s.args.only || 'owner_or_mention'
     const fresh = r.messages.slice(Math.max(0, from)).filter((m) => m.kind !== 'note' && m.by !== p.id)
     s.seen[rid] = r.messages.length; S.write(c)
-    const hits = fresh.filter((m) => only === 'all' || mentions(r, p, m) || (only === 'owner_or_mention' && m.kind === 'owner'))
+    const named = (m) => { try { return R.called(r, m.text || '').length > 0 } catch { return false } }
+    const hits = fresh.filter((m) => only === 'all' || mentions(r, p, m) || (only === 'owner_or_mention' && m.kind === 'owner' && !named(m)))   // 방 주인이 다른 참가자만 @로 불렀으면 깨우지 않는다(12-03)
     if (!hits.length) return
     const m = hits.at(-1), eventId = 'evt_' + b64url(randomBytes(12))
     const ev = { eventId, name: EVENT, timestamp: new Date().toISOString(), cursor: null,

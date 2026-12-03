@@ -101,6 +101,14 @@ test('웹 손님 MCP: 로그인·도구·이벤트·무효화', { timeout: 90000
     await nap(300); await api('POST', `rooms/${room.id}/tell`, { text: '셋째 글' })
     const rd2 = (await pend).result.structuredContent; assert.deepEqual(rd2.messages.map((m) => m.text), ['셋째 글']); assert.ok(Date.now() - t0 < 5000)
 
+    // 방 주인이 다른 참가자만 @로 부르면 닷츠에게 신호를 보내지 않는다
+    await api('POST', `rooms/${room.id}/add`, { who: [{ machine: 'tool', name: '테스터 - x' }] })
+    await nap(1500)   // 앞 글(셋째 글)의 신호가 먼저 도착하게
+    const n0 = got.filter((x) => x.j.name === 'room.message').length
+    await api('POST', `rooms/${room.id}/tell`, { text: '@테스터 확인' }); await nap(2000)
+    assert.equal(got.filter((x) => x.j.name === 'room.message').length, n0)
+    await api('POST', `rooms/${room.id}/tell`, { text: '모두에게 하는 말' }); for (let i = 0; i < 30 && got.filter((x) => x.j.name === 'room.message').length === n0; i++) await nap(100)
+    assert.equal(got.filter((x) => x.j.name === 'room.message').length, n0 + 1)
     // 새로 고침 토큰 → 새 토큰. 비밀번호를 새로 만들면 토큰 무효
     const tok2 = await tk({ grant_type: 'refresh_token', refresh_token: tok.refresh_token, client_id: reg.client_id }); assert.ok(tok2.access_token)
     assert.equal((await tk({ grant_type: 'refresh_token', refresh_token: tok.refresh_token })).error, 'invalid_grant')   // 한 번만
