@@ -203,15 +203,18 @@ const profiles = () => { try { return JSON.parse(fs.readFileSync(PROF, 'utf8')) 
 const answers = []
 const liveUrls = new Map()   // 피클 원격 브라우저 주소(접속 권한이 든 값이라 방 파일에 쓰지 않고 메모리에만, 방 주인 화면에만 보냄)
 const MEDIA = path.join(HOME, 'media'); fs.mkdirSync(MEDIA, { recursive: true, mode: 0o700 })
-const CARD_KINDS = ['choice', 'approval', 'otp', 'login', 'browser', 'card']
+const CARD_KINDS = ['choice', 'approval', 'otp', 'login', 'browser', 'connection', 'connections', 'payment_card', 'suggestions', 'card']
+const cardHasContent = (c) => !!(c.question || c.title || c.subject || c.service || c.site || c.label || c.label_ko || c.source || (Array.isArray(c.options) && c.options.length) || (Array.isArray(c.sources) && c.sources.length) || (Array.isArray(c.facts) && c.facts.length) || c.screenshot)
 function upsertCard(r, c) {
   if (!c || !c.id || !CARD_KINDS.includes(c.kind)) throw bad('카드 형식이 아닙니다')
   if (typeof c.live === 'string' && /^https:\/\//.test(c.live)) liveUrls.set(c.id, c.live)
   if (c.state && c.state !== 'pending') liveUrls.delete(c.id)
-  const keep = (({ id, rid, kind, question, title, subject, options, recommended, approval_options, facts, site, service, password, screenshot, state, note }) => ({ id, rid, kind, question, title, subject, options, recommended, approval_options, facts, site, service, password, screenshot, state, note }))(c)
+  const sources = Array.isArray(c.sources) ? c.sources.slice(0, 20).map((s) => ({ source: s?.source, label: s?.label, label_ko: s?.label_ko, auth_kind: s?.auth_kind })).filter((s) => s.source || s.label || s.label_ko) : undefined
+  const keep = (({ id, rid, kind, question, title, subject, options, recommended, approval_options, facts, site, service, source, label, label_ko, auth_kind, password, screenshot, state, note }) => ({ id, rid, kind, question, title, subject, options, recommended, approval_options, facts, site, service, source, label, label_ko, auth_kind, sources, password, screenshot, state, note }))(c)
   const m = r.messages.find((x) => x.kind === 'card' && x.card?.id === c.id)
-  if (m) { const { id, kind, ...rest } = keep; m.card = { ...m.card, ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) }; m.at2 = Date.now(); return } // 상태만 바꿀 때 종류는 그대로
-  r.messages.push({ n: r.messages.length + 1, from: c.from || pickleMachine().sessions[0]?.name || '피클', by: null, text: `[피클 카드] ${c.title || c.question || c.site || c.service || c.kind}`, kind: 'card', card: keep, at: Date.now() })
+  if (m) { const { id, kind, ...rest } = keep; m.card = { ...m.card, ...Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) }; if (rest.note === undefined && (['dismissed', 'expired', 'superseded'].includes(rest.state) || (['answered', 'connected', 'saved'].includes(rest.state) && ['connection', 'connections', 'payment_card'].includes(m.card.kind)))) delete m.card.note; m.at2 = Date.now(); return } // 상태만 바꿀 때 종류는 그대로
+  if (c.kind === 'card' && !cardHasContent(keep)) return // 원본 없이 상태 업데이트만 온 빈 껍데기 카드는 만들지 않음
+  r.messages.push({ n: r.messages.length + 1, from: c.from || pickleMachine().sessions[0]?.name || '피클', by: null, text: `[피클 카드] ${c.title || c.question || c.label_ko || c.label || c.service || c.site || c.source || c.kind}`, kind: 'card', card: keep, at: Date.now() })
 }
 const withPickle = async () => [...await Promise.all(machines.map(peersOf)), pickleMachine(), museMachine()]
 const open = () => [...rooms.values()].filter((r) => r.ready && r.status !== 'done')
@@ -510,7 +513,7 @@ http.createServer(async (q, s) => {
       const a = { room: r.id, card: m.card.id, rid: m.card.rid, kind: m.card.kind, option: body.option ?? null, label: null, value: body.value == null ? null : String(body.value).slice(0, 200), action: body.action || 'answer' }
       if (a.action === 'text' && !['아이디가 기억나지 않아요', '비밀번호를 모르겠어요'].includes(a.value)) throw bad('보낼 수 없는 글입니다')   // 글 단추는 정해진 두 글만
       if (a.option != null) { const o = (m.card.options || m.card.approval_options || []).find((x) => String(x.id) === String(a.option)); if (!o) throw bad('없는 선택지'); a.label = o.label || o.title || String(o.id) }
-      answers.push(a); m.card.state = 'sending'; m.card.note = a.label ? `「${a.label}」 보냄` : a.action === 'text' ? `「${a.value}」 보냄` : a.value != null ? '값 입력함' : a.action === 'done' ? '다 했다고 알림' : '보냄'
+      answers.push(a); m.card.state = 'sending'; m.card.note = a.label ? `「${a.label}」 보냄` : a.action === 'text' ? `「${a.value}」 보냄` : a.action === 'dismiss' ? '닫힘' : a.value != null ? '값 입력함' : a.action === 'done' ? (['connection', 'connections'].includes(m.card.kind) ? '연결 완료 알림 보냄' : '다 했다고 알림') : '보냄'
       if (a.action === 'text') m.card.state = 'pending'   // 글 단추는 카드를 닫지 않는다
       save(r); bump(r); return send({ ok: true })
     }
