@@ -7,6 +7,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { PickleClient } from './vendor/openpickle/src/index.ts'
 import { ownerName } from './settings.mjs'
@@ -181,8 +182,19 @@ const touch = (room) => { const r = rooms.get(room); if (r) r.act = Date.now() }
 const QUIET_MS = Number(process.env.PICKLE_QUIET_MS || 30 * 60e3)
 function quietHome() { const r = focus && rooms.get(focus), h = home(); if (r && !r.solo && h && h !== focus && asking === 0 && Date.now() - (r.act || r.at) > QUIET_MS) { log('제로 방으로 돌아옴(단체 방 조용해짐)', focus, '→', h); focus = h } }
 const target = () => (quietHome(),  (focus && rooms.has(focus) ? focus : [...rooms.entries()].sort((a, b) => (b[1].own || 0) - (a[1].own || 0) || b[1].at - a[1].at)[0]?.[0]))
-const cardOf = (it) => { const q = it.request || {}; return { id: 'pk-' + it.id, rid: it.id, kind: q.kind || 'card', question: q.question, title: q.title, subject: q.subject, options: q.kind === 'approval' ? (q.approval_options || []).map((x) => ({ id: x, label: APPROVAL[x] || x })) : q.kind === 'login' ? (q.methods || []).map((m, i) => ({ id: m, label: (q.method_names || [])[i] || m })) : q.options, recommended: q.recommended,
-  approval_options: undefined, facts: q.facts, site: q.site, service: q.service, password: q.password, state: it.state || 'pending' } }
+const KNOWN_CARDS = new Set(['choice', 'approval', 'otp', 'login', 'browser', 'connection', 'connections', 'payment_card', 'suggestions', 'card'])
+export const doneActionOf = (kind) => (['connection', 'connections'].includes(kind) ? 'connected' : kind === 'payment_card' ? 'saved' : 'done')
+export const cardOf = (it) => {
+  const q = it?.request || {}
+  const kind = KNOWN_CARDS.has(q.kind) ? q.kind : 'card'
+  const options = q.kind === 'approval' ? (Array.isArray(q.approval_options) ? q.approval_options : []).map((x) => ({ id: x, label: APPROVAL[x] || x }))
+    : q.kind === 'login' ? (Array.isArray(q.methods) ? q.methods : []).map((m, i) => ({ id: m, label: (q.method_names || [])[i] || m }))
+    : q.kind === 'suggestions' && Array.isArray(q.options) ? q.options.filter((o) => o && typeof o === 'object').map((o) => ({ id: o.id, label: o.label, ...(o.emoji ? { emoji: o.emoji } : {}) }))
+    : q.options
+  const sources = Array.isArray(q.sources) ? q.sources.filter((s) => s && typeof s === 'object').map((s) => ({ source: s.source, label: s.label, label_ko: s.label_ko, auth_kind: s.auth_kind })) : undefined
+  return { id: 'pk-' + it.id, rid: it.id, kind, question: q.question, title: q.title, subject: q.subject, options, recommended: q.recommended,
+    approval_options: undefined, facts: q.facts, site: q.site, service: q.service, source: q.source, label: q.label, label_ko: q.label_ko, auth_kind: q.auth_kind, sources, password: q.password, state: it.state || 'pending' }
+}
 // 피클 답 속 그림·파일(downloads/… → inline_images·inline_files의 첨부 경로)을 받아 대화방 그림(media:)으로 바꾼다.
 // 그림은 오르카 패널 한도(700KB) 안으로 줄여 JPEG로, 파일은 이름만 남긴다(📎, 피클 앱에서 열기)
 const mediaCache = new Map()
@@ -287,12 +299,13 @@ async function markChosen(text) { for (const [room, r] of rooms) { try { const x
 async function upload(pc, p) { try { const { bytes, contentType } = await pc.getAttachment(p); const r = await api('POST', '/api/media', { body: { b64: Buffer.from(bytes).toString('base64'), ext: /png/.test(contentType) ? 'png' : 'jpg' } }); return r.name } catch (e) { log('캡처 못 받음', e.message); return null } }
 async function postCard(pc, room, card, shot) {
   touch(room)
-  const r = rooms.get(room); if (!r) return
+  const r = rooms.get(room); if (!r) return false
   if (shot && !card.screenshot) card.screenshot = await upload(pc, shot)
   if (card.kind === 'browser' && card.state === 'pending' && card.rid) {   // 공식 앱처럼 원격 브라우저 주소를 받아 화면의 「피클 브라우저 열기」로 띄운다(REA 12-01: GET …/live-view → {url})
     try { const v = await pc.request('GET', `/api/chat/requests/${encodeURIComponent(card.rid)}/live-view`); if (v?.url) card.live = v.url } catch (e) { log('브라우저 주소 못 받음', e.message) }
   }
-  await api('POST', `/api/rooms/${room}/card`, { token: r.tok, body: card }).catch((e) => log('카드 올리기 실패', e.message))
+  try { await api('POST', `/api/rooms/${room}/card`, { token: r.tok, body: card }); return true }
+  catch (e) { log('카드 올리기 실패', e.message); return false }
 }
 const APPROVAL = { approve: '승인', approve_always: '항상 승인', decline: '거절' }
 const posted = new Map()   // 피클 카드 id → 올린 대화방
@@ -325,9 +338,16 @@ async function flushFree() {
   touch(room); api('POST', `/api/rooms/${room}/aside`, { token: r.tok, body: { text: out.length > MAX_OUT ? out.slice(0, MAX_OUT) + '…' : out, src: srcOf(used) } })
     .then(() => log('피클 혼잣말 올림', room, `${lines.length}건`)).catch((e) => log('혼잣말 올리기 실패', e.message))
 }
+const retryCards = new Map()   // 일시 실패한 카드 재시도 큐(id → { it, tries }, 최대 5회)
 async function watchCards(pc) {
   if (watching || !ROOM) return; watching = true
   try {
+    for (const [id, ent] of [...retryCards]) {
+      if (posted.has(id)) { retryCards.delete(id); continue }
+      const room = target(); if (!room) continue
+      if (await postCard(pc, room, cardOf(ent.it), ent.it.request?.screenshot)) { posted.set(id, room); retryCards.delete(id) }
+      else if (++ent.tries >= 5) { log('카드 올리기 포기(5회 실패)', id, ent.it.request?.kind); retryCards.delete(id) }
+    }
     const d = await pc.getHistoryDelta(ROOM, { afterSeq: lastSeq, limit: 200 })
     for (const it of d.items || []) {
       lastSeq = Math.max(lastSeq, it.seq || 0)
@@ -335,8 +355,9 @@ async function watchCards(pc) {
       if (it.seq <= bootSeq) continue   // 되살리기 구간의 카드는 다시 올리지 않는다
       if (it.role !== 'agent_request' || posted.has(it.id)) continue
       const room = target(); if (!room) { log('카드가 왔지만 피클이 든 대화방이 없음', it.request?.kind); continue }
-      posted.set(it.id, room); log('카드 올림', room, it.request?.kind)
-      await postCard(pc, room, cardOf(it), it.request?.screenshot)
+      log('카드 올림', room, it.request?.kind)
+      if (await postCard(pc, room, cardOf(it), it.request?.screenshot)) { posted.set(it.id, room); retryCards.delete(it.id) }
+      else retryCards.set(it.id, { it, tries: 1 })
     }
     for (const c of d.card_states || []) { const room = posted.get(c.id); if (room) await postCard(pc, room, { id: 'pk-' + c.id, kind: 'card', state: c.state }) }
   } catch (e) { log('카드 읽기 실패', e.message) } finally { watching = false }
@@ -350,22 +371,41 @@ function listen() {   // 보내지 않고 피클의 다음 답만 모은다(카�
 async function answer(pc, a) {
   const r0 = rooms.get(a.room)
   if (r0) { r0.own = Date.now(); focus = a.room; touch(a.room) }   // 카드에 답한 방이 일하는 방. 답한 때부터 조용한 시간을 다시 잰다(검수 중간)   // 카드에 답한 방이 일하는 방
+  if (a.kind === 'suggestions' && a.rid && a.option != null && a.action !== 'dismiss') {   // 제안 카드(chatCardSuggestions): send_text + context {kind:'suggestion', id, option_id}
+    const text = a.label || a.value || ''
+    if (text) {
+      const t = await askPickle(pc, text, { ctx: { kind: 'suggestion', id: a.rid, option_id: a.option } })
+      log('제안 카드 보냄', a.room, a.option)
+      if (r0) {
+        await api('POST', `/api/rooms/${a.room}/card`, { token: r0.tok, body: { id: a.card, kind: a.kind, state: 'answered' } }).catch(() => {})
+        const out = [await enrich(pc, t.texts.join('\n\n'), await itemsFor(pc, t.seqs || [])), ...t.notes].filter(Boolean).join('\n\n').trim()
+        if (out) touch(a.room), await api('POST', `/api/rooms/${a.room}/aside`, { token: r0.tok, body: { text: out.slice(0, MAX_OUT) } }).catch((e) => log('답 올리기 실패', e.message))
+      }
+      return watchCards(pc)
+    }
+  }
   if (a.rid && a.action !== 'reopen' && a.action !== 'text') {   // 글 단추(「아이디가 기억나지 않아요」 등)는 공식 앱도 글로 보낸다(send_text)
     // 실측(12-01): action은 answered·dismissed·saved·done·connected. 하나 고르기는 option_id만(option_ids는 여러 개 고르기 전용). 틀리면 200에 {status:'error'}
-    const body = a.action === 'done' ? { action: 'done', in_call: false } : { action: 'answered', in_call: false, ...(a.option != null ? { option_id: a.option } : {}), ...(a.value != null ? { value: a.value } : {}) }
-    const wait = listen()
+    const doneAct = doneActionOf(a.kind)
+    const body = a.action === 'dismiss' ? { action: 'dismissed', in_call: false } : a.action === 'done' ? { action: doneAct, in_call: false } : { action: 'answered', in_call: false, ...(a.option != null ? { option_id: a.option } : {}), ...(a.value != null ? { value: a.value } : {}) }
+    const nextState = a.action === 'dismiss' ? 'dismissed' : 'answered'
+    const wait = a.action === 'dismiss' ? null : listen()
     try {
       const res = await pc.request('POST', `/api/chat/requests/${encodeURIComponent(a.rid)}/answer`, { body })
       if (res?.status !== 'ok') throw new Error(`피클이 받지 않음: ${res?.error || ''} ${res?.message || JSON.stringify(res).slice(0, 120)}`)
       log('카드 답 보냄(공식)', a.room, a.kind, a.action)
-      if (r0) await api('POST', `/api/rooms/${a.room}/card`, { token: r0.tok, body: { id: a.card, kind: a.kind, state: 'answered' } }).catch(() => {})
+      if (r0) await api('POST', `/api/rooms/${a.room}/card`, { token: r0.tok, body: { id: a.card, kind: a.kind, state: nextState } }).catch(() => {})
+      if (a.action === 'dismiss') return watchCards(pc)
       const t = await wait
       const out = [await enrich(pc, t.texts.join('\n\n'), await itemsFor(pc, t.seqs || [])), ...t.notes.filter((n) => !n.startsWith('(피클 답이'))].filter(Boolean).join('\n\n').trim()
       if (out && r0) touch(a.room), await api('POST', `/api/rooms/${a.room}/aside`, { token: r0.tok, body: { text: out.slice(0, MAX_OUT) } }).catch((e) => log('답 올리기 실패', e.message))
       return watchCards(pc)
-    } catch (e) { wait.stop(); if (!e.quiet) log('공식 카드 답 실패, 글로 답함', e.message) }
+    } catch (e) {
+      wait?.stop(); if (!e.quiet) log('공식 카드 답 실패, 글로 답함', e.message)
+      if (a.action === 'dismiss') { if (r0) await api('POST', `/api/rooms/${a.room}/card`, { token: r0.tok, body: { id: a.card, kind: a.kind, state: 'dismissed' } }).catch(() => {}); return }
+    }
   }
-  const text = a.action === 'text' ? a.value : a.kind === 'otp' ? a.value : a.action === 'done' ? '다 했어요. 이어서 진행해 주세요.' : a.action === 'reopen' ? '브라우저 카드가 만료됐어요. 다시 열어 줄래요?' : a.label ? `「${a.label}」로 할게요.` : a.value
+  const text = a.action === 'dismiss' ? null : a.action === 'text' ? a.value : a.kind === 'otp' ? a.value : a.action === 'done' ? (['connection', 'connections'].includes(a.kind) ? '연결 완료했어요. 이어서 진행해 주세요.' : '다 했어요. 이어서 진행해 주세요.') : a.action === 'reopen' ? '브라우저 카드가 만료됐어요. 다시 열어 줄래요?' : a.label ? `「${a.label}」로 할게요.` : a.value
   const r = rooms.get(a.room)
   if (!text) return
   const t = await askPickle(pc, text)
@@ -411,7 +451,9 @@ async function status() {
   try { const pid = Number(fs.readFileSync(LOCK, 'utf8')); process.kill(pid, 0); console.log('다리:', `돌고 있음(pid ${pid})`) } catch { console.log('다리: 멈춤') }
 }
 
-const cmd = process.argv[2]
-const go = { login, run, status }[cmd]
-if (!go) { console.log('쓰기: aigit connect pickle | run | status'); process.exit(1) }
-go().catch((e) => { console.error('오류:', e.message); process.exit(1) })
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const cmd = process.argv[2]
+  const go = { login, run, status }[cmd]
+  if (!go) { console.log('쓰기: aigit connect pickle | run | status'); process.exit(1) }
+  go().catch((e) => { console.error('오류:', e.message); process.exit(1) })
+}
