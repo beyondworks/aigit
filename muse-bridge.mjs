@@ -42,9 +42,13 @@ async function api(method, p, { token = ownerToken(), body } = {}) {
 }
 
 // ---- Aside repl 한 줄 실행기: 같은 repl을 계속 써서 muse.ai 탭(mp)을 붙잡아 둔다 ----
+const WIN = process.platform === 'win32'
+const ASIDE_APP = process.env.ASIDE_APP || path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Aside', 'Application', 'Aside.exe')
+const WIN_PRE = `globalThis.mp = undefined; try { const __t = (await listBrowserTabs()).find((x) => String(x.url).startsWith('https://muse.ai/') || String(x.url).startsWith('https://www.muse.ai/')); if (__t) globalThis.mp = await attachBrowserTab(__t.targetId) } catch {} `
 class Repl {
   constructor() { this.waits = new Map(); this.buf = ''; this.start() }
   start() {
+    if (WIN) { this.c = { kill() {} }; this.dead = false; return }   // Windows: 명령마다 따로 띄운다(runOnce)
     this.c = spawn(ASIDE, ['repl'], { stdio: ['pipe', 'pipe', 'pipe'] })
     this.c.stdout.on('data', (d) => this.feed(String(d)))
     this.c.stderr.on('data', () => {})
@@ -64,7 +68,33 @@ class Repl {
       m[2] === ':' ? w.resolve(v) : w.reject(new Error(String(v)))
     }
   }
+  // Windows의 `aside repl`은 stdin이 닫혀야 실행하고(줄 단위 실행 없음, 프롬프트·배너도 없음), 끝나면 그 세션이 연 탭을 닫는다(12-14 확인).
+  // 그래서 명령마다 `aside repl --file -`을 띄워 코드를 넣고 stdin을 닫는다. 앞머리(WIN_PRE)가 매번 열려 있는 muse.ai 탭을 mp로 다시 붙인다.
+  runOnce(body, timeoutMs) {
+    const id = crypto.randomBytes(6).toString('hex')
+    const code = WIN_PRE + `try { const __r = await (async () => { ${body.replace(/\n/g, ' ')} })(); console.log('@@${id}:' + JSON.stringify(__r ?? null)) } catch (e) { console.log('@@${id}!' + JSON.stringify(String(e && e.message || e))) }`
+    return new Promise((resolve, reject) => {
+      let out = '', err = '', done = false, c
+      const fin = (f) => { if (done) return; done = true; clearTimeout(t); f() }
+      const t = setTimeout(() => { try { c.kill() } catch {}; fin(() => reject(new Error('aside repl 시간 초과'))) }, timeoutMs)
+      try { c = spawn(ASIDE, ['repl', '--file', '-'], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }) } catch (e) { return fin(() => reject(e)) }
+      this.c = c
+      c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (err += d))
+      c.on('error', (e) => fin(() => reject(e)))
+      c.on('close', (ec) => fin(() => {
+        for (const line of out.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/)) {
+          const m = /@@([0-9a-f]{12})([:!])(.*)$/.exec(line); if (!m || m[1] !== id) continue
+          let v; try { v = JSON.parse(m[3]) } catch { v = m[3] }
+          return m[2] === ':' ? resolve(v) : reject(new Error(String(v)))
+        }
+        const tail = (err + '\n' + out).replace(/\x1b\[[0-9;]*m/g, '').trim().split(/\r?\n/).slice(-3).join(' / ').slice(0, 300)
+        log('aside repl 답 없음', 'exit', ec, tail); reject(new Error('aside repl 답 없음' + (tail ? ': ' + tail : '')))
+      }))
+      c.stdin.end(code)
+    })
+  }
   run(body, timeoutMs = 110000) {   // body: async 함수 본문(한 줄로 보냄). return 값이 돌아온다
+    if (WIN) return this.runOnce(body, timeoutMs)
     if (this.dead) this.start()
     const id = crypto.randomBytes(6).toString('hex')
     const code = `try { const __r = await (async () => { ${body.replace(/\n/g, ' ')} })(); console.log('@@${id}:' + JSON.stringify(__r ?? null)) } catch (e) { console.log('@@${id}!' + JSON.stringify(String(e && e.message || e))) }`
@@ -78,6 +108,7 @@ class Repl {
 const repl = new Repl()
 // muse.ai 탭을 열어 두고(닫혔으면 다시), 로그인 상태를 본다
 const ENSURE = `let alive = false; try { alive = !!globalThis.mp && (await mp.evaluate(() => 1)) === 1 } catch {} if (!alive) { globalThis.mp = await openTab('https://muse.ai/'); await sleep(9000) } const ok = await mp.locator('textarea[placeholder="메시지 보내기"]').count(); return { ok: ok > 0, url: mp.url() }`
+const ENSURE_WIN = `if (!globalThis.mp) return { ok: false, url: null, noTab: true }; const ok = await mp.locator('textarea[placeholder="메시지 보내기"]').count(); return { ok: ok > 0, url: mp.url() }`   // Windows: repl이 연 탭은 끝나면 닫히므로 탭은 Aside 앱으로 연다(ensure)
 // 화면 그대로: 말풍선 글은 마크다운으로(굵게·목록·제목·링크·코드), 그림·영상·위젯 카드는 그 부분 화면을 찍어 그림으로.
 // 찍을 부분에는 data-agcap 표시를 달아 두고 다리가 그 요소만 찍는다. 이 함수는 브라우저 안에서 돈다(문자열로 넘김, 주석·줄바꿈 금지 규칙 때문에 한 줄 문장만 씀)
 function pageRich(e) {
@@ -139,7 +170,8 @@ async function pullFiles(text) {
 const ATTACH = (files) => `const inp = mp.locator('input[type="file"]').first(); await inp.setInputFiles(${JSON.stringify(files)}); await sleep(2500 + ${files.length} * 1500); return true`
 let ready = false
 async function ensure() {
-  const r = await repl.run(ENSURE)
+  let r = await repl.run(WIN ? ENSURE_WIN : ENSURE)
+  if (WIN && r.noTab) { try { spawn(ASIDE_APP, ['https://muse.ai/'], { detached: true, stdio: 'ignore' }).unref() } catch (e) { log('Aside 앱 열기 실패', e.message) } await new Promise((k) => setTimeout(k, 9000)); r = await repl.run(ENSURE_WIN) }
   if (!r.ok) { if (ready !== 'login') log('muse.ai 로그인이 필요함(Aside에서 muse.ai 로그인)', r.url); ready = 'login'; return false }
   if (ready !== true) { log('muse.ai 화면 준비됨'); profile().catch(() => {}) } ready = true; return true
 }
