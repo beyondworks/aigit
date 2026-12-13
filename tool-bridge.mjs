@@ -39,9 +39,9 @@ const run1 = (bin, args, { input, ms = CALL_MS, cwd } = {}) => new Promise((ok) 
   c.on('error', (e) => { clearTimeout(t); ok({ err: e.message }) }); c.on('close', (code) => { clearTimeout(t); ok({ out, err, code }) })
 })
 const TOOLS = {
-  claude: { label: 'Claude Code', bin: 'claude', harness: 'claude', run: async (bin, prompt) => { const r = await run1(bin, ['-p', prompt]); return r.timeout ? { error: '시간 초과' } : { text: (r.out || '').trim() } } },
-  codex: { label: 'Codex', bin: 'codex', harness: 'codex', run: async (bin, prompt) => { const f = path.join(os.tmpdir(), 'codex-' + crypto.randomUUID() + '.txt'); const r = await run1(bin, ['exec', '--skip-git-repo-check', '-o', f, prompt]); let text = ''; try { text = fs.readFileSync(f, 'utf8').trim() } catch {} finally { try { fs.unlinkSync(f) } catch {} } return r.timeout ? { error: '시간 초과' } : { text: text || (r.out || '').trim() } } },
-  gemini: { label: 'Gemini CLI', bin: 'gemini', harness: 'gemini', run: async (bin, prompt) => { const r = await run1(bin, ['-p', prompt]); return r.timeout ? { error: '시간 초과' } : { text: (r.out || '').trim() } } },
+  claude: { label: 'Claude Code', bin: 'claude', harness: 'claude', run: async (bin, prompt) => { const r = await run1(bin, ['-p'], { input: prompt }); return r.timeout ? { error: '시간 초과' } : { text: (r.out || '').trim() } } },   // 프롬프트는 stdin으로: Windows .cmd 래퍼는 인자의 줄바꿈 뒤를 잘라 버린다
+  codex: { label: 'Codex', bin: 'codex', harness: 'codex', run: async (bin, prompt) => { const f = path.join(os.tmpdir(), 'codex-' + crypto.randomUUID() + '.txt'); const r = await run1(bin, ['exec', '--skip-git-repo-check', '-o', f, '-'], { input: prompt }); let text = ''; try { text = fs.readFileSync(f, 'utf8').trim() } catch {} finally { try { fs.unlinkSync(f) } catch {} } return r.timeout ? { error: '시간 초과' } : { text: text || (r.out || '').trim() } } },
+  gemini: { label: 'Gemini CLI', bin: 'gemini', harness: 'gemini', run: async (bin, prompt) => { const r = await run1(bin, ['-p', ' '], { input: prompt }); return r.timeout ? { error: '시간 초과' } : { text: (r.out || '').trim() } } },
 }
 // 이 PC가 돌릴 수 있는 도구: CLI가 있고(연결했으면 있음) 헤드리스로 검증된 것만
 function available() {
