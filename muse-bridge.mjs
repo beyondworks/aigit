@@ -14,7 +14,7 @@ const HOME = process.env.AGENTTALK_HOME || path.join(os.homedir(), '.agenttalk')
 const LOCK = path.join(HOME, 'muse-bridge.pid')
 const LOG = path.join(HOME, 'muse-bridge.log')
 const PORT = Number(process.env.AGENTTALK_PORT || 48610)
-const ASIDE = process.env.ASIDE_BIN || path.join(os.homedir(), '.local/bin/aside')
+const ASIDE = process.env.ASIDE_BIN || (process.platform === 'win32' ? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Aside', 'CLI', 'current', 'aside.exe') : path.join(os.homedir(), '.local/bin/aside'))   // Windows CLI는 %LOCALAPPDATA%\Aside\CLI\current\aside.exe에 깔린다
 const REPLY_MS = Number(process.env.MUSE_REPLY_MS || 240000)   // 에이전트톡 차례 시간(5분)보다 짧게
 const QUIET_MS = 12000   // 답이 이만큼 그대로이고 쓰는 중 표시가 없으면 끝
 const FREE_MS = 15 * 60e3   // 차례가 끝난 뒤 이 시간 안에 뮤즈가 혼자 이어서 한 말만 방에 올린다(30분마다 오는 Heartbeat 알림은 올리지 않음)
