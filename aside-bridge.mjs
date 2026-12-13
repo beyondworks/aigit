@@ -16,7 +16,7 @@ const LOCK = path.join(HOME, 'aside-bridge.pid')
 const LOG = path.join(HOME, 'aside-bridge.log')
 const ROOMS = path.join(HOME, 'aside-rooms.json')   // 「새 대화」로 연 방 → 어사이드 세션 id
 const PORT = Number(process.env.AGENTTALK_PORT || 48610)
-const ASIDE = process.env.ASIDE_BIN || path.join(os.homedir(), '.local/bin/aside')
+const ASIDE = process.env.ASIDE_BIN || (process.platform === 'win32' ? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Aside', 'CLI', 'current', 'aside.exe') : path.join(os.homedir(), '.local/bin/aside'))   // Windows CLI는 %LOCALAPPDATA%\Aside\CLI\current\aside.exe에 깔린다
 const REPLY_MS = Number(process.env.ASIDE_REPLY_MS || 270000)   // 방 차례 시간(5분)보다 짧게. 넘기면 차례는 돌려주고 답은 나중에 올린다
 const CALL_MS = 20 * 60e3   // exec 한 번을 기다리는 최대 시간
 const MAX_IN = 6000, MAX_OUT = 5800
