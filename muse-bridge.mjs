@@ -44,7 +44,10 @@ async function api(method, p, { token = ownerToken(), body } = {}) {
 // ---- Aside repl 한 줄 실행기: 같은 repl을 계속 써서 muse.ai 탭(mp)을 붙잡아 둔다 ----
 const WIN = process.platform === 'win32'
 const ASIDE_APP = process.env.ASIDE_APP || path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Aside', 'Application', 'Aside.exe')
-const WIN_PRE = `globalThis.mp = undefined; try { const __t = (await listBrowserTabs()).find((x) => String(x.url).startsWith('https://muse.ai/') || String(x.url).startsWith('https://www.muse.ai/')); if (__t) globalThis.mp = await attachBrowserTab(__t.targetId) } catch {} `
+// Windows: 다리 전용 탭(다리가 Aside 앱으로 연 탭)의 targetId로만 붙는다. 사용자가 쓰는 muse.ai 탭은 건드리지 않는다(개인 대화가 방에 섞이지 않게)
+const TAB_FILE = path.join(HOME, 'muse-tab.json')
+let museTab = (() => { try { return JSON.parse(fs.readFileSync(TAB_FILE, 'utf8')).targetId || null } catch { return null } })()
+const winPre = (tid) => `globalThis.mp = undefined; try { const __t = (await listBrowserTabs()).find((x) => x.targetId === ${JSON.stringify(tid)}); if (__t) globalThis.mp = await attachBrowserTab(__t.targetId) } catch {} `
 class Repl {
   constructor() { this.waits = new Map(); this.buf = ''; this.start() }
   start() {
@@ -72,7 +75,7 @@ class Repl {
   // 그래서 명령마다 `aside repl --file -`을 띄워 코드를 넣고 stdin을 닫는다. 앞머리(WIN_PRE)가 매번 열려 있는 muse.ai 탭을 mp로 다시 붙인다.
   runOnce(body, timeoutMs) {
     const id = crypto.randomBytes(6).toString('hex')
-    const code = WIN_PRE + `try { const __r = await (async () => { ${body.replace(/\n/g, ' ')} })(); console.log('@@${id}:' + JSON.stringify(__r ?? null)) } catch (e) { console.log('@@${id}!' + JSON.stringify(String(e && e.message || e))) }`
+    const code = winPre(museTab) + `try { const __r = await (async () => { ${body.replace(/\n/g, ' ')} })(); console.log('@@${id}:' + JSON.stringify(__r ?? null)) } catch (e) { console.log('@@${id}!' + JSON.stringify(String(e && e.message || e))) }`
     return new Promise((resolve, reject) => {
       let out = '', err = '', done = false, c
       const fin = (f) => { if (done) return; done = true; clearTimeout(t); f() }
@@ -171,7 +174,14 @@ const ATTACH = (files) => `const inp = mp.locator('input[type="file"]').first();
 let ready = false
 async function ensure() {
   let r = await repl.run(WIN ? ENSURE_WIN : ENSURE)
-  if (WIN && r.noTab) { try { spawn(ASIDE_APP, ['https://muse.ai/'], { detached: true, stdio: 'ignore' }).unref() } catch (e) { log('Aside 앱 열기 실패', e.message) } await new Promise((k) => setTimeout(k, 9000)); r = await repl.run(ENSURE_WIN) }
+  if (WIN && r.noTab) museTab = null
+  if (WIN && r.noTab) {   // 다리 전용 탭이 없으면 Aside 앱으로 새 탭을 열고, 새로 생긴 muse.ai 탭의 targetId를 기억한다
+    const LIST = 'return (await listBrowserTabs()).map((x) => ({ id: x.targetId, url: String(x.url) }))'
+    const before = new Set((await repl.run(LIST)).map((x) => x.id))
+    try { spawn(ASIDE_APP, ['https://muse.ai/'], { detached: true, stdio: 'ignore' }).unref() } catch (e) { log('Aside 앱 열기 실패', e.message) }
+    for (let i = 0; i < 10 && !museTab; i++) { await new Promise((k) => setTimeout(k, 1500)); const t = (await repl.run(LIST)).find((x) => !before.has(x.id) && /^https:\/\/(www\.)?muse\.ai\//.test(x.url)); if (t) { museTab = t.id; fs.writeFileSync(TAB_FILE, JSON.stringify({ targetId: t.id }), { mode: 0o600 }); log('뮤즈 다리 전용 탭 열림', t.id.slice(0, 8)) } }
+    if (museTab) { await new Promise((k) => setTimeout(k, 5000)); r = await repl.run(ENSURE_WIN) }
+  }
   if (!r.ok) { if (ready !== 'login') log('muse.ai 로그인이 필요함(Aside에서 muse.ai 로그인)', r.url); ready = 'login'; return false }
   if (ready !== true) { log('muse.ai 화면 준비됨'); profile().catch(() => {}) } ready = true; return true
 }
