@@ -1,0 +1,10 @@
+{
+  "mode": "provenance",
+  "credentialFile": "/absolute/path/to/orca-bots-relay/credential.json",
+  "relayDeviceId": "<dedicated-relay-device-id>",
+  "ownerDeviceIds": ["<approved-owner-device-id>"],
+  "bots": {
+    "<vooy-bot-id>": "vooy",
+    "<kiring-bot-id>": "kiring"
+  }
+}

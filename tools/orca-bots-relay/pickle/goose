@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+base="$(dirname -- "$(realpath "$0")")"
+bots_root="${ORCA_RELAY_BOTS_ROOT:-$HOME/.orca/bots}"
+node=/opt/homebrew/bin/node
+[ -x "$node" ] || node="$(command -v node)"
+if [ "${1-}" = acp ]; then
+  cwd="$(pwd -P)"
+  if [ -d "$base/bound-home" ] && [ "$cwd" = "$(cd "$base/bound-home" && pwd -P)" ]; then
+    exec "$node" "$base/relay.mjs" acp
+  fi
+  case "$cwd" in
+    "$bots_root"/*)
+      if "$node" -e '
+        const fs = require("node:fs");
+        const path = require("node:path");
+        const [base, cwd, botsRoot] = process.argv.slice(1);
+        let raw = null;
+        for (const name of ["bindings.json", "binding.json"]) {
+          const file = path.join(base, name);
+          if (fs.existsSync(file)) { raw = JSON.parse(fs.readFileSync(file, "utf8")); break; }
+        }
+        const list = Array.isArray(raw) ? raw : (raw && typeof raw === "object" ? (raw.folder ? [raw] : Object.values(raw)) : []);
+        const hit = list.some((b) => {
+          if (!b || typeof b.folder !== "string" || !b.folder || path.basename(b.folder) !== b.folder) return false;
+          const target = path.join(botsRoot, b.folder);
+          try { return fs.realpathSync(target) === cwd; } catch { return false; }
+        });
+        process.exit(hit ? 0 : 1);
+      ' "$base" "$cwd" "$bots_root" 2>/dev/null; then
+        exec "$node" "$base/relay.mjs" acp
+      fi
+      ;;
+  esac
+fi
+exec "$base/previous-goose" "$@"
