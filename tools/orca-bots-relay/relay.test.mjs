@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdtempSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import test from 'node:test'
+import { pathToFileURL } from 'node:url'
 import { evaluateProvenance, replyOrchestration } from './bot-mail.mjs'
 import {
-  claim, claimDirForBot, evaluateProvenance as evaluatePickle, receive, resolveBinding
+  claim, claimDirForBot, evaluateProvenance as evaluatePickle, readBindings, receive, resolveBinding
 } from './pickle/pickle.mjs'
 
 const targetSessionId = 'local-home'
@@ -124,12 +125,13 @@ test('direct input validates owner device and excludes the relay device', () => 
 })
 
 test('account bindings verify group membership and claims are exclusive per bot', () => {
-  const binding = { name: '피클', id: 'fixture-id', folder: 'pickle-a', home: 'fixture-home', oheasyHome: '/fake/home-a' }
+  const dir = mkdtempSync(join(tmpdir(), 'relay-claim-test-'))
+  const oheasyHome = realpathSync(dir)
+  const binding = { name: 'Fixture bot', id: 'fixture-id', folder: 'pickle-a', home: 'fixture-home', oheasyHome }
   const bot = { ...binding, agent: 'goose', chatSessionId: binding.home }
   const sid = 'bot-group-member-fixture'
-  assert.equal(resolveBinding(bot, binding.folder, sid, [binding], [{ id: sid }]).oheasyHome, '/fake/home-a')
+  assert.equal(resolveBinding(bot, binding.folder, sid, [binding], [{ id: sid }]).oheasyHome, oheasyHome)
   assert.equal(resolveBinding(bot, binding.folder, sid, [binding], []), null)
-  const dir = mkdtempSync(join(tmpdir(), 'relay-claim-test-'))
   const first = claimDirForBot(dir, 'pickle-a')
   const second = claimDirForBot(dir, 'pickle-b')
   assert.throws(() => claimDirForBot(dir, '..'))
@@ -138,15 +140,68 @@ test('account bindings verify group membership and claims are exclusive per bot'
   assert.equal(claim(second, 'retried-client-id', 'queue-id'), true)
 })
 
+test('each Pickle bot requires its explicitly bound and readable account home', () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'relay-bindings-test-')))
+  const originalHome = process.env.HOME
+  process.env.HOME = home
+  try {
+    const bindings = [
+      ['피클', 'bot-13', '.oheasy'], ['피클2', '2-2', '.oheasy-3'], ['피클3', '2', '.oheasy-2']
+    ].map(([name, folder, account]) => ({
+      name, folder, id: `bot-${folder}`, home: `chat-${folder}`, oheasyHome: join(home, account)
+    }))
+    for (const binding of bindings) mkdirSync(binding.oheasyHome)
+    const wrongAlias = join(home, 'account-alias')
+    symlinkSync(bindings[0].oheasyHome, wrongAlias, 'dir')
+    const regularFile = join(home, 'account-file')
+    writeFileSync(regularFile, '', { flag: 'wx' })
+
+    for (const binding of bindings) {
+      const bot = { ...binding, agent: 'goose', chatSessionId: binding.home }
+      const select = records => resolveBinding(bot, binding.folder, binding.home, records)
+      assert.equal(select(bindings).oheasyHome, binding.oheasyHome, binding.name)
+      const invalidHomes = [
+        undefined, '', '  ', '.oheasy', join(home, 'missing'), regularFile,
+        ...bindings.filter(other => other !== binding).map(other => other.oheasyHome)
+      ]
+      if (binding !== bindings[0]) invalidHomes.push(wrongAlias)
+      for (const oheasyHome of invalidHomes) {
+        const corrupted = bindings.map(record => record === binding ? { ...record, oheasyHome } : record)
+        assert.equal(select(corrupted), null, `${binding.name}: ${oheasyHome}`)
+      }
+    }
+  } finally {
+    if (originalHome === undefined) delete process.env.HOME
+    else process.env.HOME = originalHome
+  }
+})
+
+test('an unreadable binding file does not fall back to a legacy binding', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'relay-binding-file-test-'))
+  const baseUrl = pathToFileURL(join(dir, 'pickle.mjs'))
+  writeFileSync(join(dir, 'binding.json'), '{}', { flag: 'wx' })
+  mkdirSync(join(dir, 'bindings.json'))
+  assert.throws(() => readBindings(baseUrl), { code: 'EISDIR' })
+})
+
+test('receive never starts oheasy without a usable explicit account home', async () => {
+  const missing = join(mkdtempSync(join(tmpdir(), 'relay-receive-test-')), 'missing')
+  for (const oheasyHome of [undefined, '', 'relative', missing]) {
+    const result = await receive('본문', { oheasyHome, spawnImpl: () => assert.fail('unexpected oheasy spawn') })
+    assert.deepEqual(result, { state: 'invalid-account-home', sent: false })
+  }
+})
+
 test('oheasy receives original stdin, isolated home, scope and streamed late reply', async () => {
   const late = []
+  const oheasyHome = realpathSync(mkdtempSync(join(tmpdir(), 'relay-stream-test-')))
   const result = await receive('요청 원문', {
-    oheasyHome: '/fake/home-b',
+    oheasyHome,
     replyScope: 'fixture-scope',
     onLateReply: text => late.push(text),
     spawnImpl(_bin, args, options) {
       assert.deepEqual(args, ['ask'])
-      assert.equal(options.env.OHEASY_HOME, '/fake/home-b')
+      assert.equal(options.env.OHEASY_HOME, oheasyHome)
       assert.equal(options.env.OHEASY_RELAY_REPLY_SCOPE, 'fixture-scope')
       assert.equal(options.env.OHEASY_RELAY_STREAM, '1')
       const child = new EventEmitter()

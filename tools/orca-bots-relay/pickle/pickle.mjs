@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from 'node:fs'
+import { accessSync, closeSync, constants, mkdirSync, openSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, isAbsolute, join } from 'node:path'
 import {
   evaluateProvenance as evaluateMail,
   extractGroupRoomText as formatGroupText
@@ -14,7 +14,23 @@ export {
   isGroupMemberSessionId, parseGroupRoomPrompt, replyOrchestration
 } from '../../orca-bots-relay/bot-mail.mjs'
 
-export const DEFAULT_OHEASY_HOME = join(homedir(), '.oheasy')
+const ACCOUNT_BY_NAME = new Map([
+  ['피클', '.oheasy'], ['피클1', '.oheasy'], ['피클2', '.oheasy-3'], ['피클3', '.oheasy-2']
+])
+const ACCOUNT_BY_FOLDER = new Map([
+  ['bot-13', '.oheasy'], ['2-2', '.oheasy-3'], ['2', '.oheasy-2']
+])
+
+function readableHome(value) {
+  if (typeof value !== 'string' || !isAbsolute(value.trim())) return null
+  try {
+    const path = realpathSync(value.trim())
+    accessSync(path, constants.R_OK | constants.X_OK)
+    return statSync(path).isDirectory() ? path : null
+  } catch {
+    return null
+  }
+}
 
 function normalizeBinding(raw) {
   if (!raw || typeof raw !== 'object') return null
@@ -23,9 +39,7 @@ function normalizeBinding(raw) {
   const home = typeof raw.home === 'string' ? raw.home.trim() : ''
   if (!id || !folder || !home) return null
   const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : '피클'
-  const oheasyHome = typeof raw.oheasyHome === 'string' && raw.oheasyHome.trim()
-    ? raw.oheasyHome.trim()
-    : DEFAULT_OHEASY_HOME
+  const oheasyHome = typeof raw.oheasyHome === 'string' ? raw.oheasyHome.trim() : ''
   return { id, name, folder, home, oheasyHome }
 }
 
@@ -53,12 +67,20 @@ export function resolveBinding(bot, folder, session, bindings, chats = null) {
     bot.chatSessionId === b.home
   )
   if (!matched) return null
+  const oheasyHome = readableHome(matched.oheasyHome)
+  if (!oheasyHome) return null
+  const home = readableHome(homedir())
+  if (!home) return null
+  const expectedAccounts = [ACCOUNT_BY_NAME.get(matched.name), ACCOUNT_BY_FOLDER.get(matched.folder)]
+  if (expectedAccounts.some(account => account && oheasyHome !== join(home, account))) return null
+
+  const binding = { ...matched, oheasyHome }
   const sid = typeof session === 'string' ? session.trim() : ''
-  if (!sid || sid === matched.home) return matched
+  if (!sid || sid === matched.home) return binding
   if (Array.isArray(chats)) {
-    return chats.some((ch) => ch && (ch.sessionId === sid || ch.id === sid)) ? matched : null
+    return chats.some((ch) => ch && (ch.sessionId === sid || ch.id === sid)) ? binding : null
   }
-  return matched
+  return binding
 }
 
 export function verifyBinding(bot, folder, session, binding, chats = null) {
@@ -66,13 +88,12 @@ export function verifyBinding(bot, folder, session, binding, chats = null) {
 }
 
 export function readBindings(baseUrl = import.meta.url) {
-  const multiUrl = new URL('./bindings.json', baseUrl)
-  if (existsSync(multiUrl)) {
-    return normalizeBindings(JSON.parse(readFileSync(multiUrl, 'utf8')))
-  }
-  const singleUrl = new URL('./binding.json', baseUrl)
-  if (existsSync(singleUrl)) {
-    return normalizeBindings(JSON.parse(readFileSync(singleUrl, 'utf8')))
+  for (const name of ['./bindings.json', './binding.json']) {
+    try {
+      return normalizeBindings(JSON.parse(readFileSync(new URL(name, baseUrl), 'utf8')))
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+    }
   }
   return []
 }
@@ -110,9 +131,10 @@ export function receive(text, options = {}) {
   const home = homedir()
   const oheasyBin = options.oheasyBin || join(home, '.local', 'bin', 'oheasy')
   const spawnImpl = options.spawnImpl || spawn
-  const oheasyHome = typeof options.oheasyHome === 'string' && options.oheasyHome.trim()
-    ? options.oheasyHome.trim()
-    : ''
+  const oheasyHome = readableHome(options.oheasyHome)
+  if (!oheasyHome || oheasyHome !== options.oheasyHome) {
+    return Promise.resolve({ state: 'invalid-account-home', sent: false })
+  }
   const env = {
     HOME: home,
     PATH: '/opt/homebrew/bin:/usr/bin:/bin',
@@ -120,7 +142,7 @@ export function receive(text, options = {}) {
     // pickle-receive-stream-v1
     ...(options.onLateReply ? { OHEASY_RELAY_STREAM: '1' } : {}),
     ...(options.replyScope ? { OHEASY_RELAY_REPLY_SCOPE: options.replyScope } : {}),
-    ...(oheasyHome ? { OHEASY_HOME: oheasyHome } : {})
+    OHEASY_HOME: oheasyHome
   }
   return new Promise((resolve) => {
     const child = spawnImpl(oheasyBin, ['ask'], {

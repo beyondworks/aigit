@@ -26,6 +26,8 @@ Set the Orca desktop Goose command under **Settings → Agents → Goose → Com
 
 The Pickle wrapper reads `bindings.json` next to itself, with `binding.json` as a legacy fallback. Each record has `id` (bot ID), `name`, `folder` (Orca bot folder), `home` (Orca Home session ID), and `oheasyHome` (the account's absolute local session directory). Its `oheasy` executable and Karakeep hook are installed separately from SAS's `agent-app-relay/karakeep-relay`. The common relay also needs the SAS Vooy/Kiring scripts at its installed `scriptsDir` or the default linked skill location.
 
+Set `oheasyHome` explicitly for every Pickle bot. The Hermes bindings expect `~/.oheasy` for Pickle, `~/.oheasy-3` for Pickle2, and `~/.oheasy-2` for Pickle3. Use expanded absolute paths in JSON. An unavailable or mismatched account directory blocks forwarding and records a blocked verdict in the relay log.
+
 ## Runtime configuration
 
 Use `config.example.json` as the schema for `~/.config/orca-bots-relay/config.json`. Set `mode` to `provenance`, `credentialFile` to the owner-managed pairing credential path, `relayDeviceId` to the dedicated relay device, `ownerDeviceIds` to the approved owner devices, and `bots` to the local Vooy and Kiring bot IDs mapped to `vooy` and `kiring`. `dryRun` and `scriptsDir` are optional. Keep the filled config, credential, bindings, and prior send ledger off the repository. The Pickle binding and the dedicated Muse and Dots launchers resolve their own bots.
